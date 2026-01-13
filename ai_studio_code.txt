@@ -1,0 +1,3015 @@
+// =================================================================================
+// PASTA RAIZ
+// =================================================================================
+
+// --- START OF FILE: index.html ---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cross Wod Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+    .animate-in {
+        animation: animateIn 0.3s ease-in-out;
+    }
+    @keyframes animateIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.3.1",
+    "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
+    "@google/genai": "https://esm.sh/@google/genai@0.1.0-beta.3",
+    "jspdf": "https://esm.sh/jspdf@2.5.1",
+    "recharts": "https://esm.sh/recharts@2.12.7"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>
+
+// --- END OF FILE: index.html ---
+
+
+// --- START OF FILE: index.tsx ---
+
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+
+const rootElement = document.getElementById('root');
+if (!rootElement) {
+  throw new Error("Could not find root element to mount to");
+}
+
+const root = ReactDOM.createRoot(rootElement);
+root.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+
+// --- END OF FILE: index.tsx ---
+
+
+// --- START OF FILE: App.tsx ---
+
+import React, { useState, useMemo, useEffect } from 'react';
+import { AppTab, WOD, ClassSession, PRRecord, UserProfile, BodyMeasurement, StudentProfile, WODResult, UserRole } from './types';
+import Navigation from './components/Navigation';
+import Toast from './components/Toast';
+import Dashboard from './pages/Dashboard';
+import WodPage from './pages/WodPage';
+import CommunityPage from './pages/CommunityPage';
+import ProgressPage from './pages/ProgressPage';
+import ProfilePage from './pages/ProfilePage';
+import StudentsPage from './pages/StudentsPage';
+import LoginPage from './pages/LoginPage';
+import PublicProfilePage from './pages/PublicProfilePage';
+import { getNextDateForDay } from './utils/dateUtils';
+
+const MOCK_WEEKLY_WODS: WOD[] = [
+  {
+    id: 'monday',
+    date: getNextDateForDay(1).toISOString().split('T')[0],
+    title: 'Quadril & Puxada Vertical',
+    category: 'Força',
+    warmup: ["Gato-Camelo", "Agachamento Oração", "Prancha Hardstyle", "Dead Bug"],
+    strength: {
+      title: 'FORÇA EMOM (4 Rounds / 16-20 min)',
+      stations: [
+        "Principal: Levantamento Terra (Barra ou KB) | 8 a 10 reps",
+        "Principal: Barra Fixa ou Remada na Fita | 8 a 12 reps",
+        "Auxiliar (Carregamento): Farmer's Walk | 45 segundos ativo",
+        "Auxiliar (Core): Prancha Lateral | 30 segundos cada lado"
+      ]
+    },
+    metcon: {
+      type: 'AMRAP',
+      description: 'AMRAP 11\'',
+      movements: ["15 Kettlebell Swings", "10 Sprawls", "5 Saltos na Caixa"]
+    },
+    coachNotes: 'Foque na técnica do Terra. Mantenha a postura e o core ativado durante todo o EMOM. Ritmo constante no AMRAP.'
+  },
+  {
+    id: 'tuesday',
+    date: getNextDateForDay(2).toISOString().split('T')[0],
+    title: 'Joelho & Empurrada Vertical',
+    category: 'Força',
+    warmup: ["Mobilidade de Tornozelo", "Cócoras Profunda", "Prancha Urso", "Superman"],
+    strength: {
+      title: 'FORÇA EMOM (4 Rounds / 16-20 min)',
+      stations: [
+        "Principal: Goblet Squat (KB no peito) | 10 a 12 reps",
+        "Principal: Military Press (Desenvolvimento) | 8 a 10 reps",
+        "Auxiliar (Carregamento): Suitcase Carry | 45 seg (troca o braço a cada round)",
+        "Auxiliar (Joelho): Step-up (Subida na Caixa) | 12 reps alternadas"
+      ]
+    },
+    metcon: {
+      type: 'EMOM',
+      description: 'EMOM 11\'',
+      movements: ["Minutos Ímpares: 20 Medball Slams", "Minutos Pares: 12 Burpees"]
+    },
+    coachNotes: 'Mantenha o tronco reto no Suitcase Carry. No condicionamento, a intensidade é a chave. Respire e mova-se!'
+  },
+  {
+    id: 'thursday',
+    date: getNextDateForDay(4).toISOString().split('T')[0],
+    title: 'Quadril & Puxada Horizontal',
+    category: 'Potência',
+    warmup: ["Mobilidade Torácica", "Escorpião", "Perdigueiro", "Prancha Hardstyle"],
+    strength: {
+      title: 'FORÇA EMOM (4 Rounds / 16-20 min)',
+      stations: [
+        "Principal: Kettlebell Swing (Potência) | 15 a 20 reps",
+        "Principal: Remada Serrote (Unilateral) | 10 reps cada braço",
+        "Auxiliar (Carregamento): Rack Walk | 45 seg (KB encaixado no peito)",
+        "Auxiliar (Core): Pallof Press ou Halo com KB | 12 reps"
+      ]
+    },
+    metcon: {
+      type: 'TABATA',
+      description: 'TABATA 11\' (20" ON / 10" OFF)',
+      movements: ["Corrida no lugar", "Escalador", "Salto Lateral"]
+    },
+    coachNotes: 'O Swing é um movimento de quadril, não de braço. Explosão! No TABATA, dê o seu máximo nos 20 segundos de atividade.'
+  },
+  {
+    id: 'friday',
+    date: getNextDateForDay(5).toISOString().split('T')[0],
+    title: 'Joelho & Empurrada Horizontal',
+    category: 'Resistência',
+    warmup: ["Avanço com Rotação", "Agachamento Lateral", "Prancha \"T\""],
+    strength: {
+      title: 'FORÇA EMOM (4 Rounds / 16-20 min)',
+      stations: [
+        "Principal: Agachamento Búlgaro | 8 reps cada perna",
+        "Principal: Flexão de Braço (Push-up) | 12 a 15 reps",
+        "Auxiliar (Carregamento): Waiter's Walk | 45 seg (Peso acima da cabeça)",
+        "Auxiliar (Locomoção): Bear Crawl (Caminhada Urso) | 45 segundos ativo"
+      ]
+    },
+    metcon: {
+      type: 'I GO/YOU GO',
+      description: 'I GO / YOU GO 11\'',
+      movements: ["Em duplas, máximo de Thrusters (um trabalha, outro descansa)."]
+    },
+    coachNotes: 'Estabilidade no Búlgaro é crucial. No I GO/YOU GO, combine com sua dupla para manter a intensidade alta e descansar pouco.'
+  }
+];
+
+// Unified Mock User Database
+const MOCK_USERS: UserProfile[] = [
+    { id: 'coach1', name: 'J. Filho', email: 'j.filhopersonal@gmail.com', password: 'crosswodjf', role: 'COACH', level: 'Advanced', boxName: 'Cross Wod Downtown', checkinsThisMonth: 18, height_cm: 178, measurements: [
+      { date: '2024-03-20', weight_kg: 82, bodyFat_percent: 13.1, chest_cm: 108, waist_cm: 78, muscleMass_kg: 42.5 },
+    ], avatarUrl: 'https://picsum.photos/seed/alex/200', wodResults: [
+       { id: 'wc1', wodId: 'monday', wodTitle: 'Quadril & Puxada Vertical', studentId: 'coach1', date: getNextDateForDay(1).toISOString().split('T')[0], score: '12 rounds', effortLevel: 4, fatigueLevel: 2 },
+    ]},
+    { id: 's1', name: 'Mariana Costa', email: 'mariana@email.com', password: '123', role: 'STUDENT', level: 'Intermediate', boxName: 'Cross Wod Downtown', checkinsThisMonth: 15, height_cm: 165, avatarUrl: 'https://picsum.photos/seed/mariana/200', lastCheckin: '2024-07-25', paymentStatus: 'PAID', measurements: [
+      { date: '2024-05-10', weight_kg: 65, bodyFat_percent: 22.5, muscleMass_kg: 28.1, visceralFat_level: 4, waist_cm: 72, hips_cm: 98 },
+      { date: '2024-07-12', weight_kg: 63, bodyFat_percent: 21.0, muscleMass_kg: 28.5, visceralFat_level: 3, chest_cm: 92, waist_cm: 70, hips_cm: 96, rightArm_cm: 29, rightThigh_cm: 55 },
+    ], wodResults: [
+        { id: 'w1', wodId: 'monday', wodTitle: 'Quadril & Puxada Vertical', studentId: 's1', date: getNextDateForDay(1).toISOString().split('T')[0], score: '10 rounds', effortLevel: 3, fatigueLevel: 2 },
+        { id: 'w2', wodId: 'tuesday', wodTitle: 'Joelho & Empurrada Vertical', studentId: 's1', date: getNextDateForDay(2).toISOString().split('T')[0], score: '155 reps', effortLevel: 4, fatigueLevel: 2 },
+    ], shareableLinkToken: 's1-token-12345'},
+    { id: 's2', name: 'Bruno Gomes', email: 'bruno@email.com', password: '123', role: 'STUDENT', level: 'Beginner', boxName: 'Cross Wod Downtown', checkinsThisMonth: 8, height_cm: 182, avatarUrl: 'https://picsum.photos/seed/bruno/200', lastCheckin: '2024-07-24', paymentStatus: 'DUE', measurements: [
+      { date: '2024-06-01', weight_kg: 92, bodyFat_percent: 18.0 },
+    ], wodResults: [
+       { id: 'w3', wodId: 'monday', wodTitle: 'Quadril & Puxada Vertical', studentId: 's2', date: getNextDateForDay(1).toISOString().split('T')[0], score: '8 rounds', effortLevel: 2, fatigueLevel: 1 },
+    ]},
+    { id: 's3', name: 'Carlos Pereira', email: 'carlos@email.com', password: '123', role: 'STUDENT', level: 'Intermediate', boxName: 'Cross Wod Downtown', checkinsThisMonth: 5, avatarUrl: 'https://picsum.photos/seed/carlos/200', lastCheckin: '2024-06-15', paymentStatus: 'OVERDUE', measurements: [], wodResults: []},
+    { id: 's4', name: 'Juliana Lima', email: 'juliana@email.com', password: '123', role: 'STUDENT', level: 'Advanced', boxName: 'Cross Wod Downtown', checkinsThisMonth: 20, avatarUrl: 'https://picsum.photos/seed/juliana/200', lastCheckin: '2024-07-25', paymentStatus: 'PAID', measurements: [
+      { date: '2024-07-01', weight_kg: 58, bodyFat_percent: 24.0 },
+    ], wodResults: []},
+];
+
+
+const findWodForToday = (wods: WOD[]): WOD | undefined => {
+    const today = new Date().toISOString().split('T')[0];
+    return wods.find(wod => wod.date === today);
+};
+
+const MOCK_CLASSES: ClassSession[] = [
+  { id: '1', time: '06:00', coach: 'J. Filho', capacity: 16, booked: 12, isBooked: false },
+  { id: '2', time: '18:00', coach: 'J. Filho', capacity: 16, booked: 16, isBooked: false },
+  { id: '3', time: '19:00', coach: 'J. Filho', capacity: 16, booked: 8, isBooked: true },
+];
+
+const MOCK_PRS: PRRecord[] = [
+  { movement: 'Deadlift', weight: 180, date: '2024-03-01', unit: 'kg' },
+  { movement: 'Snatch', weight: 85, date: '2024-02-10', unit: 'kg' },
+];
+
+const App: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<AppTab>(AppTab.DASHBOARD);
+  
+  const [users, setUsers] = useState<UserProfile[]>(() => {
+    try {
+      const storedUsers = localStorage.getItem('crosswodUsers');
+      if (storedUsers) {
+        return JSON.parse(storedUsers);
+      }
+    } catch (error) {
+      console.error("Error reading users from localStorage", error);
+    }
+    localStorage.setItem('crosswodUsers', JSON.stringify(MOCK_USERS));
+    return MOCK_USERS;
+  });
+
+  const [loggedInUser, setLoggedInUser] = useState<UserProfile | null>(null);
+  const [viewAs, setViewAs] = useState<UserRole | null>(null);
+  
+  const [weeklyWods, setWeeklyWods] = useState<WOD[]>(MOCK_WEEKLY_WODS);
+  const [selectedWod, setSelectedWod] = useState<WOD | undefined>(findWodForToday(weeklyWods) || weeklyWods[0]);
+  const [sessions, setSessions] = useState<ClassSession[]>(MOCK_CLASSES);
+  const [prs, setPrs] = useState<PRRecord[]>(MOCK_PRS);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [publicProfileUser, setPublicProfileUser] = useState<UserProfile | null>(null);
+  
+  useEffect(() => {
+    try {
+        localStorage.setItem('crosswodUsers', JSON.stringify(users));
+    } catch (error) {
+        console.error("Error saving users to localStorage", error);
+    }
+  }, [users]);
+
+  // Auto-login effect
+  useEffect(() => {
+    if (loggedInUser) {
+        return; // Do nothing if a user is already logged in
+    }
+
+    const storedUserId = localStorage.getItem('rememberedUserId');
+    const loginTimestamp = localStorage.getItem('loginTimestamp');
+    const TWENTY_DAYS_IN_MS = 20 * 24 * 60 * 60 * 1000;
+
+    if (storedUserId && loginTimestamp) {
+        const timeElapsed = Date.now() - parseInt(loginTimestamp, 10);
+        if (timeElapsed < TWENTY_DAYS_IN_MS) {
+            const userToLogin = users.find(u => u.id === storedUserId);
+            if (userToLogin) {
+                setLoggedInUser(userToLogin);
+                setViewAs(userToLogin.role);
+            } else {
+                // Clean up stale data if user ID is not found
+                localStorage.removeItem('rememberedUserId');
+                localStorage.removeItem('loginTimestamp');
+            }
+        } else {
+            // Clean up expired data
+            localStorage.removeItem('rememberedUserId');
+            localStorage.removeItem('loginTimestamp');
+        }
+    }
+  }, [users, loggedInUser]);
+
+
+  // Public profile routing effect
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash; // e.g., #/public/student/token123
+      if (hash.startsWith('#/public/student/')) {
+        const token = hash.substring('#/public/student/'.length);
+        const student = users.find(u => u.shareableLinkToken === token);
+        if (student) {
+          setPublicProfileUser(student);
+        } else {
+          setPublicProfileUser(null);
+        }
+      } else {
+        setPublicProfileUser(null);
+      }
+    };
+
+    window.addEventListener('hashchange', handleHashChange);
+    handleHashChange(); // Check on initial load
+
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange);
+    };
+  }, [users]);
+
+
+  const students = useMemo(() => users.filter(u => u.role === 'STUDENT'), [users]);
+
+  const showToast = (message: string) => {
+    setToastMessage(message);
+  };
+
+  const handleLogin = (email: string, password: string, rememberMe: boolean): boolean => {
+    const user = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === password);
+    if (user) {
+        setLoggedInUser(user);
+        setViewAs(user.role);
+        if (rememberMe) {
+            localStorage.setItem('rememberedUserId', user.id);
+            localStorage.setItem('loginTimestamp', Date.now().toString());
+        } else {
+            localStorage.removeItem('rememberedUserId');
+            localStorage.removeItem('loginTimestamp');
+        }
+        return true;
+    }
+    showToast("Email ou senha inválidos.");
+    return false;
+  };
+
+  const handleSignUp = (name: string, email: string, password: string): boolean => {
+    if (users.some(u => u.email.toLowerCase() === email.toLowerCase())) {
+        showToast("Este email já está em uso.");
+        return false;
+    }
+    const newUser: UserProfile = {
+        id: `s${users.length + 1}`,
+        name,
+        email,
+        password,
+        role: 'STUDENT',
+        level: 'Beginner',
+        boxName: 'Cross Wod Downtown',
+        checkinsThisMonth: 0,
+        measurements: [],
+        avatarUrl: `https://picsum.photos/seed/${name.split(' ')[0]}/200`,
+        paymentStatus: 'DUE',
+        lastCheckin: new Date().toISOString().split('T')[0],
+        wodResults: [],
+    };
+    setUsers([...users, newUser]);
+    setLoggedInUser(newUser);
+    setViewAs(newUser.role);
+    return true;
+  };
+  
+  const handleRegisterStudent = (name: string, email: string, password: string): boolean => {
+    if (users.some(u => u.email.toLowerCase() === email.toLowerCase())) {
+        showToast("Este email já está em uso.");
+        return false;
+    }
+    const newUser: UserProfile = {
+        id: `s${users.length + 1}`,
+        name,
+        email,
+        password,
+        role: 'STUDENT',
+        level: 'Beginner',
+        boxName: 'Cross Wod Downtown',
+        checkinsThisMonth: 0,
+        measurements: [],
+        avatarUrl: `https://picsum.photos/seed/${name.split(' ')[0]}/200`,
+        paymentStatus: 'DUE',
+        lastCheckin: new Date().toISOString().split('T')[0],
+        wodResults: [],
+    };
+    setUsers([...users, newUser]);
+    showToast("Aluno cadastrado com sucesso!");
+    return true;
+  };
+
+  const handleLogout = () => {
+    setLoggedInUser(null);
+    setViewAs(null);
+    setActiveTab(AppTab.DASHBOARD);
+    localStorage.removeItem('rememberedUserId');
+    localStorage.removeItem('loginTimestamp');
+  };
+
+  const handleToggleView = () => {
+    if (loggedInUser?.role === 'COACH') {
+        const newView = viewAs === 'COACH' ? 'STUDENT' : 'COACH';
+        setViewAs(newView);
+        // Automatically switch to a relevant tab
+        if (newView === 'STUDENT') {
+            setActiveTab(AppTab.PROGRESS);
+        } else {
+            setActiveTab(AppTab.STUDENTS);
+        }
+    }
+  };
+
+  const handleUpdateUser = (updatedUser: UserProfile) => {
+    setUsers(prev => prev.map(u => u.id === updatedUser.id ? updatedUser : u));
+    if (loggedInUser && loggedInUser.id === updatedUser.id) {
+        setLoggedInUser(updatedUser);
+    }
+  };
+
+  const handleUpdateStudent = (updatedStudent: StudentProfile) => {
+     const studentAsUser = users.find(u => u.id === updatedStudent.id);
+     if (studentAsUser) {
+        const updatedUser = { ...studentAsUser, ...updatedStudent, wodResults: studentAsUser.wodResults };
+        handleUpdateUser(updatedUser);
+     }
+  };
+  
+  const handleUpdateWod = (updatedWod: WOD) => {
+    setWeeklyWods(prevWods => prevWods.map(w => w.id === updatedWod.id ? updatedWod : w));
+    setSelectedWod(updatedWod);
+    showToast("WOD atualizado com sucesso!");
+  };
+
+  const handleAddOrUpdateWodResult = (result: WODResult) => {
+      const userToUpdate = users.find(u => u.id === result.studentId);
+      if(!userToUpdate) return;
+
+      const existingResultIndex = userToUpdate.wodResults.findIndex(r => r.wodId === result.wodId && r.date === result.date);
+      
+      let updatedWodResults;
+      if (existingResultIndex > -1) {
+          // Update existing result
+          updatedWodResults = [...userToUpdate.wodResults];
+          updatedWodResults[existingResultIndex] = result;
+      } else {
+          // Add new result
+          updatedWodResults = [...userToUpdate.wodResults, result];
+      }
+
+      handleUpdateUser({ ...userToUpdate, wodResults: updatedWodResults });
+      showToast("Resultado do WOD salvo!");
+  };
+
+   const handleSessionBooking = (sessionId: string) => {
+        setSessions(prevSessions => {
+            const sessionsCopy = JSON.parse(JSON.stringify(prevSessions));
+            const currentlyBookedSession = sessionsCopy.find((s: ClassSession) => s.isBooked);
+            const targetSession = sessionsCopy.find((s: ClassSession) => s.id === sessionId);
+
+            if (!targetSession) return prevSessions;
+
+            // Case 1: Cancel booking
+            if (targetSession.isBooked) {
+                targetSession.isBooked = false;
+                targetSession.booked -= 1;
+                showToast('Check-in cancelado!');
+                return sessionsCopy;
+            }
+
+            // Case 2: Try to book a full class
+            if (targetSession.booked >= targetSession.capacity) {
+                showToast('Esta aula já está cheia!');
+                return prevSessions;
+            }
+
+            // Case 3: Book a new class (and cancel previous if exists)
+            if (currentlyBookedSession) {
+                currentlyBookedSession.isBooked = false;
+                currentlyBookedSession.booked -= 1;
+            }
+            
+            targetSession.isBooked = true;
+            targetSession.booked += 1;
+            showToast(`Check-in para as ${targetSession.time} confirmado!`);
+            return sessionsCopy;
+        });
+    };
+
+  if (publicProfileUser) {
+    return (
+      <div className="min-h-screen max-w-md mx-auto relative bg-slate-950 shadow-2xl overflow-hidden">
+        <PublicProfilePage user={publicProfileUser} prs={MOCK_PRS} />
+        <Toast message={toastMessage} onClose={() => setToastMessage(null)} />
+      </div>
+    );
+  }
+
+
+  if (!loggedInUser || !viewAs) {
+    return (
+        <div className="min-h-screen max-w-md mx-auto relative bg-slate-950 shadow-2xl overflow-hidden">
+            <LoginPage onLogin={handleLogin} onSignUp={handleSignUp} />
+            <Toast message={toastMessage} onClose={() => setToastMessage(null)} />
+        </div>
+    )
+  }
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case AppTab.DASHBOARD:
+        return <Dashboard user={loggedInUser} nextWod={findWodForToday(weeklyWods) || weeklyWods[0]} sessions={sessions} onSessionBooking={handleSessionBooking} />;
+      case AppTab.WOD:
+        return (
+          <WodPage 
+            weeklyWods={weeklyWods}
+            selectedWod={selectedWod}
+            setSelectedWod={setSelectedWod}
+            user={loggedInUser}
+            viewAs={viewAs}
+            onUpdateWod={handleUpdateWod}
+            onLogWodResult={handleAddOrUpdateWodResult}
+          />
+        );
+      case AppTab.STUDENTS:
+        return viewAs === 'COACH' ? <StudentsPage students={students} allWods={weeklyWods} onUpdateStudent={handleUpdateStudent} onRegisterStudent={handleRegisterStudent} showToast={showToast} /> : <div className="p-4 text-center">Acesso negado.</div>;
+      case AppTab.COMMUNITY:
+        return <CommunityPage viewRole={viewAs} />;
+      case AppTab.PROGRESS:
+        return viewAs === 'STUDENT' ? <ProgressPage user={loggedInUser} setPrs={setPrs} allWods={weeklyWods} /> : <div className="p-4 text-center">Acesso negado.</div>;
+      case AppTab.PROFILE:
+        return <ProfilePage user={loggedInUser} prs={prs} onUpdateUser={handleUpdateUser} onLogout={handleLogout} viewAs={viewAs} onToggleView={handleToggleView}/>;
+      default:
+        return <Dashboard user={loggedInUser} nextWod={findWodForToday(weeklyWods) || weeklyWods[0]} sessions={sessions} onSessionBooking={handleSessionBooking} />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen pb-20 max-w-md mx-auto relative bg-slate-950 shadow-2xl overflow-hidden">
+      <header className="bg-slate-900 p-4 border-b border-slate-800 flex justify-between items-center sticky top-0 z-40">
+        <div className="flex items-center gap-2">
+          <div className="relative w-9 h-9 flex items-center justify-center">
+            <svg viewBox="0 0 24 24" className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2a5 5 0 0 0-5 5v2h10V7a5 5 0 0 0-5-5zm-3 5a3 3 0 0 1 6 0v2H9V7z" fill="#000000"/>
+              <circle cx="12" cy="15" r="8" fill="#000000"/>
+              <text x="12" y="15.5" fill="#ffffff" fontSize="6" fontWeight="900" textAnchor="middle" dominantBaseline="middle" fontFamily="Inter, sans-serif">cw</text>
+            </svg>
+          </div>
+          <h1 className="text-xl font-extrabold tracking-tighter text-white">CROSS<span className="text-orange-500">WOD</span></h1>
+        </div>
+      </header>
+
+      <main>{renderContent()}</main>
+
+      <Toast message={toastMessage} onClose={() => setToastMessage(null)} />
+      <Navigation activeTab={activeTab} setActiveTab={setActiveTab} viewRole={viewAs} />
+    </div>
+  );
+};
+
+export default App;
+
+// --- END OF FILE: App.tsx ---
+
+
+// --- START OF FILE: types.ts ---
+
+export enum AppTab {
+  DASHBOARD = 'DASHBOARD',
+  WOD = 'WOD',
+  COMMUNITY = 'COMMUNITY',
+  PROGRESS = 'PROGRESS',
+  PROFILE = 'PROFILE',
+  STUDENTS = 'STUDENTS'
+}
+
+export type UserRole = 'COACH' | 'STUDENT';
+
+export type PaymentStatus = 'PAID' | 'DUE' | 'OVERDUE';
+
+export type SkillCategory = 'Força' | 'Potência' | 'Resistência' | 'Ginástica' | 'Cardio' | 'Técnica';
+
+export interface WOD {
+  id: string;
+  date: string;
+  title: string;
+  category: SkillCategory;
+  warmup: string[];
+  strength: {
+    title: string;
+    stations: string[];
+  };
+  metcon: {
+    type: 'AMRAP' | 'EMOM' | 'FOR_TIME' | 'CHIPPER' | 'TABATA' | 'I GO/YOU GO';
+    description: string;
+    movements: string[];
+  };
+  coachNotes: string;
+}
+
+export interface WODResult {
+  id: string;
+  wodId: string;
+  wodTitle: string;
+  studentId: string;
+  date: string;
+  score: string; // e.g., "15 rounds + 5 reps" or "12:35"
+  weightUsed_kg?: number;
+  effortLevel: number; // 1-5 scale
+  fatigueLevel: number; // 1-5 scale
+}
+
+
+export interface ClassSession {
+  id: string;
+  time: string;
+  coach: string;
+  capacity: number;
+  booked: number;
+  isBooked: boolean;
+}
+
+export interface PRRecord {
+  movement: string;
+  weight: number;
+  date: string;
+  unit: 'kg' | 'lbs';
+}
+
+export interface BodyMeasurement {
+    date: string;
+    // Bioimpedance
+    weight_kg?: number;
+    bodyFat_percent?: number;
+    muscleMass_kg?: number;
+    bodyWater_percent?: number;
+    boneDensity_kg?: number;
+    visceralFat_level?: number;
+    // Tape Measurements
+    chest_cm?: number;
+    leftArm_cm?: number;
+    rightArm_cm?: number;
+    waist_cm?: number;
+    abdomen_cm?: number;
+    hips_cm?: number;
+    leftThigh_cm?: number;
+    rightThigh_cm?: number;
+}
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  password?: string; // Should not be stored in state long-term
+  role: UserRole;
+  level: 'Beginner' | 'Intermediate' | 'Advanced' | 'RX';
+  boxName: string;
+  checkinsThisMonth: number;
+  height_cm?: number;
+  measurements: BodyMeasurement[];
+  avatarUrl: string;
+  paymentStatus?: PaymentStatus;
+  lastCheckin?: string;
+  wodResults: WODResult[];
+  shareableLinkToken?: string;
+}
+
+
+// This can be simplified or merged with UserProfile in a real app
+export interface StudentProfile {
+  id: string;
+  name: string;
+  avatarUrl: string;
+  lastCheckin: string;
+  paymentStatus: PaymentStatus;
+  measurements: BodyMeasurement[];
+  email: string;
+  password?: string;
+  height_cm?: number;
+  shareableLinkToken?: string;
+  wodResults: WODResult[];
+}
+
+export interface FeedPost {
+  id: string;
+  userId: string;
+  userName: string;
+  userRole: UserRole;
+  content: string;
+  timestamp: string;
+  likes: number;
+  commentsCount: number;
+  type: 'WOD_RESULT' | 'ANNOUNCEMENT' | 'PR';
+}
+
+// --- END OF FILE: types.ts ---
+
+
+// --- START OF FILE: metadata.json ---
+
+{
+  "name": "Cross Wod Manager",
+  "description": "A high-performance management application for CrossFit boxes, featuring WOD tracking, class scheduling, PR monitoring, and an AI-powered fitness coach.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
+
+// --- END OF FILE: metadata.json ---
+
+
+// =================================================================================
+// PASTA: components/
+// =================================================================================
+
+// --- START OF FILE: components/ImageCropperModal.tsx ---
+
+import React, { useState, useRef, useEffect } from 'react';
+
+interface ImageCropperModalProps {
+  imageSrc: string;
+  onCrop: (croppedImageUrl: string) => void;
+  onClose: () => void;
+}
+
+const ImageCropperModal: React.FC<ImageCropperModalProps> = ({ imageSrc, onCrop, onClose }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [scale, setScale] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const imageRef = useRef<HTMLImageElement>(new Image());
+
+  const canvasSize = 300; // Fixed size for the canvas editor
+  const cropRadius = canvasSize / 2 - 20;
+
+  useEffect(() => {
+    const image = imageRef.current;
+    image.src = imageSrc;
+    image.onload = () => {
+      // Center the image initially
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const initialScale = Math.max(canvasSize / image.width, canvasSize / image.height);
+          setScale(initialScale);
+          setOffset({
+              x: (canvasSize - image.width * initialScale) / 2,
+              y: (canvasSize - image.height * initialScale) / 2
+          });
+        }
+      }
+    };
+  }, [imageSrc]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    const image = imageRef.current;
+    if (!image.complete) return;
+
+    // Clear canvas
+    ctx.clearRect(0, 0, canvasSize, canvasSize);
+    
+    // Draw the image with current scale and offset
+    ctx.drawImage(image, offset.x, offset.y, image.width * scale, image.height * scale);
+
+    // Draw the circular crop overlay
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.beginPath();
+    ctx.rect(0, 0, canvasSize, canvasSize);
+    ctx.arc(canvasSize / 2, canvasSize / 2, cropRadius, 0, Math.PI * 2, true);
+    ctx.fill();
+
+    // Draw crop circle border
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(canvasSize / 2, canvasSize / 2, cropRadius, 0, Math.PI * 2);
+    ctx.stroke();
+
+  }, [scale, offset, imageSrc]);
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    setIsDragging(true);
+    setDragStart({ x: e.clientX - offset.x, y: e.clientY - offset.y });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (isDragging) {
+      setOffset({
+        x: e.clientX - dragStart.x,
+        y: e.clientY - dragStart.y
+      });
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+  
+  const handleSave = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const image = imageRef.current;
+    
+    const targetCanvas = document.createElement('canvas');
+    const targetSize = 256; // Final avatar size
+    targetCanvas.width = targetSize;
+    targetCanvas.height = targetSize;
+    const targetCtx = targetCanvas.getContext('2d');
+    if (!targetCtx) return;
+
+    // Calculate source crop area relative to the original image
+    const sourceX = (canvasSize / 2 - offset.x - cropRadius) / scale;
+    const sourceY = (canvasSize / 2 - offset.y - cropRadius) / scale;
+    const sourceSize = (cropRadius * 2) / scale;
+
+    targetCtx.drawImage(
+      image,
+      sourceX, sourceY, sourceSize, sourceSize, // Source rect
+      0, 0, targetSize, targetSize             // Destination rect
+    );
+
+    const croppedImageUrl = targetCanvas.toDataURL('image/jpeg');
+    onCrop(croppedImageUrl);
+  };
+
+
+  return (
+    <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 animate-in fade-in duration-300">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm flex flex-col">
+        <header className="p-4 flex justify-between items-center border-b border-slate-800">
+            <h3 className="text-lg font-black text-white italic uppercase">Ajustar Foto</h3>
+            <button onClick={onClose} className="text-slate-500 text-2xl">&times;</button>
+        </header>
+        <div className="p-4 space-y-4">
+          <div className="relative mx-auto" style={{ width: canvasSize, height: canvasSize }}>
+            <canvas
+              ref={canvasRef}
+              width={canvasSize}
+              height={canvasSize}
+              className="rounded-lg cursor-grab active:cursor-grabbing"
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={handleMouseUp}
+            />
+          </div>
+          <div className="flex items-center gap-3">
+            <i className="fa-solid fa-magnifying-glass-minus text-slate-400"></i>
+            <input
+              type="range"
+              min={0.1}
+              max={3}
+              step={0.01}
+              value={scale}
+              onChange={(e) => setScale(parseFloat(e.target.value))}
+              className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer range-lg"
+            />
+            <i className="fa-solid fa-magnifying-glass-plus text-slate-400"></i>
+          </div>
+        </div>
+        <div className="p-4 flex gap-2 border-t border-slate-800">
+            <button onClick={onClose} className="flex-1 bg-slate-700 text-white font-bold py-3 rounded-lg text-sm">Cancelar</button>
+            <button onClick={handleSave} className="flex-1 bg-orange-600 text-white font-bold py-3 rounded-lg text-sm">Salvar</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ImageCropperModal;
+
+// --- END OF FILE: components/ImageCropperModal.tsx ---
+
+
+// --- START OF FILE: components/Navigation.tsx ---
+
+import React from 'react';
+import { AppTab, UserRole } from '../types';
+
+interface NavigationProps {
+  activeTab: AppTab;
+  setActiveTab: (tab: AppTab) => void;
+  viewRole: UserRole;
+}
+
+const Navigation: React.FC<NavigationProps> = ({ activeTab, setActiveTab, viewRole }) => {
+  const baseNavItems = [
+    { id: AppTab.DASHBOARD, icon: 'fa-house', label: 'Início' },
+    { id: AppTab.WOD, icon: 'fa-dumbbell', label: 'WOD' },
+    { id: AppTab.COMMUNITY, icon: 'fa-users', label: 'Galera' },
+    { id: AppTab.PROFILE, icon: 'fa-user', label: 'Perfil' },
+  ];
+
+  const studentSpecificItem = { id: AppTab.PROGRESS, icon: 'fa-chart-line', label: 'Evolução' };
+  const coachSpecificItem = { id: AppTab.STUDENTS, icon: 'fa-address-book', label: 'Alunos' };
+
+  const navItems = viewRole === 'COACH'
+    ? [...baseNavItems.slice(0, 2), coachSpecificItem, ...baseNavItems.slice(2)]
+    : [...baseNavItems.slice(0, 3), studentSpecificItem, baseNavItems[3]];
+
+
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 px-2 py-2 flex justify-between items-center z-50 md:max-w-md md:mx-auto">
+      {navItems.map((item) => (
+        <button
+          key={item.id}
+          onClick={() => setActiveTab(item.id)}
+          className={`flex flex-col items-center gap-1 flex-1 transition-colors ${
+            activeTab === item.id ? 'text-orange-500' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <i className={`fa-solid ${item.icon} text-lg`}></i>
+          <span className="text-[9px] font-bold uppercase tracking-tight">{item.label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+};
+
+export default Navigation;
+
+// --- END OF FILE: components/Navigation.tsx ---
+
+
+// --- START OF FILE: components/PasswordValidationView.tsx ---
+
+import React from 'react';
+import { PasswordValidationResult } from '../utils/validation';
+
+interface PasswordValidationViewProps {
+  validation: PasswordValidationResult | null;
+  passwordHasValue: boolean;
+}
+
+const requirements = [
+  { key: 'minLength', text: 'Pelo menos 8 caracteres' },
+  { key: 'hasUpperCase', text: 'Uma letra maiúscula (A-Z)' },
+  { key: 'hasLowerCase', text: 'Uma letra minúscula (a-z)' },
+  { key: 'hasNumber', text: 'Pelo menos um número (0-9)' },
+  { key: 'hasSpecialChar', text: 'Um caractere especial (!@#$%)' },
+];
+
+const PasswordValidationView: React.FC<PasswordValidationViewProps> = ({ validation, passwordHasValue }) => {
+  if (!passwordHasValue) {
+    return null;
+  }
+
+  return (
+    <div className="p-3 bg-slate-800/50 border border-slate-700/50 rounded-lg space-y-2 mt-2 animate-in fade-in duration-300">
+      <ul className="space-y-1">
+        {requirements.map(req => {
+          const isMet = validation?.checks[req.key as keyof typeof validation.checks] ?? false;
+          return (
+            <li key={req.key} className={`flex items-center gap-2 text-xs transition-colors ${isMet ? 'text-green-400' : 'text-slate-500'}`}>
+              <i className={`fa-solid text-xs ${isMet ? 'fa-check-circle' : 'fa-circle-xmark'}`}></i>
+              <span>{req.text}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};
+
+export default PasswordValidationView;
+
+// --- END OF FILE: components/PasswordValidationView.tsx ---
+
+
+// --- START OF FILE: components/RegisterStudentModal.tsx ---
+
+import React, { useState } from 'react';
+import { validatePassword, PasswordValidationResult } from '../utils/validation';
+import PasswordValidationView from './PasswordValidationView';
+
+interface RegisterStudentModalProps {
+  onClose: () => void;
+  onRegister: (name: string, email: string, password: string) => boolean;
+}
+
+const RegisterStudentModal: React.FC<RegisterStudentModalProps> = ({ onClose, onRegister }) => {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordValidation, setPasswordValidation] = useState<PasswordValidationResult | null>(null);
+
+  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newPassword = e.target.value;
+    setPassword(newPassword);
+    setPasswordValidation(validatePassword(newPassword));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passwordValidation?.isValid) {
+      onRegister(name, email, password);
+    }
+  };
+  
+  const isRegisterDisabled = !passwordValidation?.isValid || !name || !email;
+
+  return (
+    <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 animate-in fade-in duration-300">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md">
+        <header className="p-4 flex justify-between items-center border-b border-slate-800">
+          <h3 className="text-lg font-black text-white italic uppercase">Cadastrar Novo Aluno</h3>
+          <button onClick={onClose} className="text-slate-500 text-2xl">&times;</button>
+        </header>
+        <form onSubmit={handleSubmit} className="p-4 space-y-4">
+          <input
+            type="text"
+            placeholder="Nome completo do aluno"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-3 text-sm text-white"
+          />
+          <input
+            type="email"
+            placeholder="Email do aluno"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-3 text-sm text-white"
+          />
+          <div>
+            <input
+              type="password"
+              placeholder="Senha inicial"
+              value={password}
+              onChange={handlePasswordChange}
+              required
+              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-3 text-sm text-white"
+            />
+            <PasswordValidationView validation={passwordValidation} passwordHasValue={password.length > 0} />
+          </div>
+          <button
+            type="submit"
+            className="w-full bg-orange-600 text-white font-bold py-3 rounded-lg text-sm uppercase disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed"
+            disabled={isRegisterDisabled}
+          >
+            Cadastrar Aluno
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default RegisterStudentModal;
+
+// --- END OF FILE: components/RegisterStudentModal.tsx ---
+
+
+// --- START OF FILE: components/SkillRadarChart.tsx ---
+
+import React from 'react';
+import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, Tooltip } from 'recharts';
+
+interface SkillRadarChartProps {
+    data: {
+        skill: string;
+        score: number;
+        fullMark: number;
+    }[];
+}
+
+const CustomTooltip = ({ active, payload, label }: any) => {
+    if (active && payload && payload.length) {
+        return (
+            <div className="bg-slate-950/80 border border-slate-700 p-2 rounded-lg shadow-lg">
+                <p className="text-sm font-bold text-white">{`${label}`}</p>
+                <p className="text-xs text-orange-400">{`Pontuação: ${payload[0].value}`}</p>
+            </div>
+        );
+    }
+    return null;
+};
+
+
+const SkillRadarChart: React.FC<SkillRadarChartProps> = ({ data }) => {
+    if (!data || data.length === 0) {
+        return <div className="flex items-center justify-center h-full text-slate-500">Dados de habilidade insuficientes.</div>;
+    }
+    
+    return (
+        <ResponsiveContainer width="100%" height="100%">
+            <RadarChart cx="50%" cy="50%" outerRadius="80%" data={data}>
+                <defs>
+                    <radialGradient id="radarGradient">
+                        <stop offset="5%" stopColor="#f97316" stopOpacity={0.4}/>
+                        <stop offset="95%" stopColor="#f97316" stopOpacity={0.1}/>
+                    </radialGradient>
+                </defs>
+                <PolarGrid stroke="#475569" />
+                <PolarAngleAxis dataKey="skill" tick={{ fill: '#cbd5e1', fontSize: 10 }} />
+                <PolarRadiusAxis angle={30} domain={[0, 10]} tick={false} axisLine={false} />
+                <Radar 
+                    name="Skills" 
+                    dataKey="score" 
+                    stroke="#f97316" 
+                    fill="url(#radarGradient)" 
+                    fillOpacity={0.8}
+                    strokeWidth={2}
+                />
+                <Tooltip content={<CustomTooltip />} />
+            </RadarChart>
+        </ResponsiveContainer>
+    );
+};
+
+export default SkillRadarChart;
+
+// --- END OF FILE: components/SkillRadarChart.tsx ---
+
+
+// --- START OF FILE: components/Toast.tsx ---
+
+import React, { useEffect } from 'react';
+
+interface ToastProps {
+  message: string | null;
+  onClose: () => void;
+}
+
+const Toast: React.FC<ToastProps> = ({ message, onClose }) => {
+  useEffect(() => {
+    if (message) {
+      const timer = setTimeout(() => {
+        onClose();
+      }, 3000); // Esconde a notificação após 3 segundos
+      return () => clearTimeout(timer);
+    }
+  }, [message, onClose]);
+
+  if (!message) return null;
+
+  return (
+    <div className="fixed bottom-24 left-1/2 -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-full shadow-lg text-sm font-bold animate-in fade-in slide-in-from-bottom-5 duration-500 z-50">
+      <i className="fa-solid fa-check-circle mr-2"></i>
+      {message}
+    </div>
+  );
+};
+
+export default Toast;
+
+// --- END OF FILE: components/Toast.tsx ---
+
+
+// =================================================================================
+// PASTA: pages/
+// =================================================================================
+
+// --- START OF FILE: pages/CommunityPage.tsx ---
+
+import React, { useState } from 'react';
+import { FeedPost, UserRole } from '../types';
+
+const MOCK_FEED: FeedPost[] = [
+  { id: '1', userId: 'u1', userName: 'Coach Marcelo', userRole: 'COACH', content: 'Fala galera! Hoje o WOD é focado em técnica. Não esqueçam de registrar o PR de Back Squat!', timestamp: '10 min atrás', likes: 12, commentsCount: 3, type: 'ANNOUNCEMENT' },
+  { id: '2', userId: 'u2', userName: 'Alex Silva', userRole: 'STUDENT', content: 'Feito! 18 rounds no Cindy de hoje. Morri mas passo bem! 🔥', timestamp: '1h atrás', likes: 8, commentsCount: 5, type: 'WOD_RESULT' },
+  { id: '3', userId: 'u3', userName: 'Mariana Costa', userRole: 'STUDENT', content: 'Bati meu recorde no Deadlift! 120kg!!! 🏋️‍♀️', timestamp: '3h atrás', likes: 25, commentsCount: 12, type: 'PR' },
+];
+
+const CommunityPage: React.FC<{ viewRole: UserRole }> = ({ viewRole }) => {
+  const [posts, setPosts] = useState(MOCK_FEED);
+
+  const handleLike = (id: string) => {
+    setPosts(prev => prev.map(p => p.id === id ? {...p, likes: p.likes + 1} : p));
+  };
+
+  return (
+    <div className="p-4 pb-12 space-y-6 animate-in slide-in-from-right duration-300">
+      <h2 className="text-2xl font-black text-white italic uppercase tracking-tighter">Comunidade</h2>
+      
+      {viewRole === 'COACH' && (
+        <div className="bg-orange-600/10 border border-orange-500/30 rounded-xl p-4 flex gap-3">
+          <div className="w-10 h-10 bg-orange-600 rounded-full flex-shrink-0 flex items-center justify-center text-white">
+            <i className="fa-solid fa-bullhorn"></i>
+          </div>
+          <input 
+            className="bg-transparent text-white text-sm w-full outline-none"
+            placeholder="Mandar um aviso para o box..."
+          />
+        </div>
+      )}
+
+      <div className="space-y-4">
+        {posts.map(post => (
+          <div key={post.id} className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+            <div className="p-4">
+              <div className="flex justify-between items-start mb-3">
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${post.userRole === 'COACH' ? 'bg-orange-600' : 'bg-slate-800'}`}>
+                    <i className={`fa-solid ${post.userRole === 'COACH' ? 'fa-user-tie' : 'fa-user'} text-white`}></i>
+                  </div>
+                  <div>
+                    <h4 className="text-white font-bold text-sm flex items-center gap-2">
+                      {post.userName}
+                      {post.userRole === 'COACH' && <span className="bg-orange-500 text-[8px] px-1 rounded">COACH</span>}
+                    </h4>
+                    <p className="text-slate-500 text-[10px] uppercase font-bold">{post.timestamp}</p>
+                  </div>
+                </div>
+              </div>
+              
+              <p className={`text-slate-200 text-sm leading-relaxed ${post.type === 'ANNOUNCEMENT' ? 'font-medium text-orange-100' : ''}`}>
+                {post.content}
+              </p>
+
+              <div className="mt-4 pt-4 border-t border-slate-800 flex items-center gap-6">
+                <button 
+                  onClick={() => handleLike(post.id)}
+                  className="flex items-center gap-2 text-slate-400 hover:text-orange-500 transition-colors"
+                >
+                  <i className="fa-solid fa-hand-back-fist"></i>
+                  <span className="text-xs font-bold">{post.likes} Fist Bumps</span>
+                </button>
+                <button className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors">
+                  <i className="fa-solid fa-comment-dots"></i>
+                  <span className="text-xs font-bold">{post.commentsCount} Comentários</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default CommunityPage;
+
+// --- END OF FILE: pages/CommunityPage.tsx ---
+
+
+// --- START OF FILE: pages/Dashboard.tsx ---
+
+import React from 'react';
+import { UserProfile, WOD, ClassSession } from '../types';
+
+interface DashboardProps {
+  user: UserProfile;
+  nextWod: WOD;
+  sessions: ClassSession[];
+  onSessionBooking: (sessionId: string) => void;
+}
+
+const Dashboard: React.FC<DashboardProps> = ({ user, nextWod, sessions, onSessionBooking }) => {
+
+  return (
+    <div className="p-4 space-y-6 animate-in fade-in duration-500">
+      {/* Status do Atleta */}
+      <section className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-2xl p-6 border border-slate-700 shadow-xl relative overflow-hidden">
+        <div className="relative z-10">
+          <p className="text-xs font-bold text-orange-500 uppercase tracking-widest mb-1">Status do Atleta</p>
+          <h2 className="text-2xl font-black text-white italic uppercase tracking-tighter">{user.name}</h2>
+          <div className="mt-4 flex gap-3">
+             <div className="bg-black/40 px-3 py-2 rounded-lg">
+                <p className="text-[8px] text-slate-500 font-bold uppercase">Nível</p>
+                <p className="text-sm font-black text-white italic">{user.level}</p>
+             </div>
+             <div className="bg-black/40 px-3 py-2 rounded-lg">
+                <p className="text-[8px] text-slate-500 font-bold uppercase">Check-ins</p>
+                <p className="text-sm font-black text-orange-500 italic">{user.checkinsThisMonth}/20</p>
+             </div>
+          </div>
+        </div>
+        <i className="fa-solid fa-bolt absolute -bottom-6 -right-6 text-orange-500/5 text-9xl transform -rotate-12"></i>
+      </section>
+
+      {/* Check-in do Dia */}
+       <section>
+        <h3 className="text-sm font-black text-white uppercase italic tracking-widest mb-3">Check-in do Dia</h3>
+        <div className="space-y-3">
+          {sessions.map((session) => {
+            const isFull = session.booked >= session.capacity;
+            const isDisabled = isFull && !session.isBooked;
+
+            return (
+              <button
+                key={session.id}
+                onClick={() => onSessionBooking(session.id)}
+                disabled={isDisabled}
+                className={`w-full p-4 rounded-2xl border transition-all duration-300 flex items-center justify-between text-left
+                  ${session.isBooked
+                    ? 'bg-orange-600 border-orange-500 shadow-lg scale-105'
+                    : isDisabled
+                    ? 'bg-slate-900 border-slate-800 cursor-not-allowed opacity-60'
+                    : 'bg-slate-900 border-slate-800 hover:border-orange-500/50'
+                  }
+                `}
+              >
+                <div>
+                  <p className={`text-xl font-black italic ${session.isBooked ? 'text-white' : 'text-orange-500'}`}>{session.time}</p>
+                  <p className={`text-xs font-bold ${session.isBooked ? 'text-orange-100' : 'text-slate-400'}`}>Coach: {session.coach}</p>
+                </div>
+                <div className="text-right">
+                  <p className={`text-sm font-bold ${session.isBooked ? 'text-white' : 'text-slate-200'}`}>{session.booked} / {session.capacity}</p>
+                  <p className={`text-[10px] font-bold uppercase ${
+                    session.isBooked ? 'text-white' : isFull ? 'text-red-500' : 'text-green-500'
+                  }`}>
+                    {session.isBooked ? 'Confirmado' : isFull ? 'Lotado' : 'Vagas Abertas'}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Destaque WOD do Dia */}
+      <section>
+        <div className="flex justify-between items-center mb-3">
+          <h3 className="text-sm font-black text-white uppercase italic tracking-widest">WOD de Hoje</h3>
+          <span className="text-[10px] text-slate-500 font-bold">{nextWod.date}</span>
+        </div>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 hover:border-orange-500 transition-colors">
+          <h4 className="text-xl font-black text-orange-500 uppercase italic mb-2">{nextWod.title}</h4>
+          <p className="text-slate-300 text-sm font-medium">{nextWod.metcon.description}</p>
+          <div className="mt-4 flex gap-2">
+            {nextWod.metcon.movements.slice(0, 3).map((m, i) => (
+              <span key={i} className="bg-slate-800 text-slate-400 text-[9px] px-2 py-1 rounded-full border border-slate-700">{m}</span>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};
+
+export default Dashboard;
+
+// --- END OF FILE: pages/Dashboard.tsx ---
+
+
+// --- START OF FILE: pages/LoginPage.tsx ---
+
+import React, { useState } from 'react';
+import { validatePassword, PasswordValidationResult } from '../utils/validation';
+import PasswordValidationView from '../components/PasswordValidationView';
+
+interface LoginPageProps {
+    onLogin: (email: string, password: string, rememberMe: boolean) => boolean;
+    onSignUp: (name: string, email: string, password: string) => boolean;
+}
+
+const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onSignUp }) => {
+    const [isLogin, setIsLogin] = useState(true);
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [name, setName] = useState('');
+    const [rememberMe, setRememberMe] = useState(true);
+    const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+    const [passwordValidation, setPasswordValidation] = useState<PasswordValidationResult | null>(null);
+
+    const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const newPassword = e.target.value;
+        setPassword(newPassword);
+        if (!isLogin) {
+            setPasswordValidation(validatePassword(newPassword));
+        }
+    };
+    
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (isLogin) {
+            onLogin(email, password, rememberMe);
+        } else {
+            if (passwordValidation?.isValid) {
+                onSignUp(name, email, password);
+            }
+        }
+    };
+
+    const isSignUpDisabled = !isLogin && (!passwordValidation || !passwordValidation.isValid || !name || !email);
+
+    return (
+        <div className="h-screen flex flex-col justify-center items-center p-6 bg-slate-950 animate-in fade-in duration-500">
+             <div className="text-center mb-10">
+                <div className="relative w-16 h-16 flex items-center justify-center mx-auto">
+                    <svg viewBox="0 0 24 24" className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2a5 5 0 0 0-5 5v2h10V7a5 5 0 0 0-5-5zm-3 5a3 3 0 0 1 6 0v2H9V7z" fill="#000000"/>
+                    <circle cx="12" cy="15" r="8" fill="#000000"/>
+                    <text x="12" y="15.5" fill="#ffffff" fontSize="6" fontWeight="900" textAnchor="middle" dominantBaseline="middle" fontFamily="Inter, sans-serif">cw</text>
+                    </svg>
+                </div>
+                <h1 className="text-3xl font-extrabold tracking-tighter text-white mt-2">CROSS<span className="text-orange-500">WOD</span></h1>
+                <p className="text-slate-500 text-sm mt-1">Sua gestão, seu treino, sua evolução.</p>
+            </div>
+
+            <div className="w-full max-w-sm">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-2 flex justify-center mb-6">
+                    <button onClick={() => setIsLogin(true)} className={`flex-1 py-2 text-sm font-bold rounded-lg ${isLogin ? 'bg-orange-600 text-white' : 'text-slate-400'}`}>Entrar</button>
+                    <button onClick={() => setIsLogin(false)} className={`flex-1 py-2 text-sm font-bold rounded-lg ${!isLogin ? 'bg-orange-600 text-white' : 'text-slate-400'}`}>Cadastrar</button>
+                </div>
+
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    {!isLogin && (
+                        <input
+                            type="text"
+                            placeholder="Seu nome"
+                            value={name}
+                            onChange={e => setName(e.target.value)}
+                            required
+                            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-orange-500"
+                        />
+                    )}
+                    <input
+                        type="email"
+                        placeholder="Email"
+                        value={email}
+                        onChange={e => setEmail(e.target.value)}
+                        required
+                        className="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-orange-500"
+                    />
+                    <div>
+                        <div className="relative">
+                            <input
+                                type={isPasswordVisible ? "text" : "password"}
+                                placeholder="Senha"
+                                value={password}
+                                onChange={handlePasswordChange}
+                                required
+                                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-orange-500 pr-10"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setIsPasswordVisible(!isPasswordVisible)}
+                                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                                aria-label={isPasswordVisible ? "Ocultar senha" : "Mostrar senha"}
+                            >
+                                <i className={`fa-solid ${isPasswordVisible ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                            </button>
+                        </div>
+                        {!isLogin && <PasswordValidationView validation={passwordValidation} passwordHasValue={password.length > 0} />}
+                    </div>
+
+                    {isLogin && (
+                        <div className="flex items-center justify-between">
+                            <label htmlFor="rememberMe" className="flex items-center gap-2 text-sm text-slate-400 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    id="rememberMe"
+                                    checked={rememberMe}
+                                    onChange={(e) => setRememberMe(e.target.checked)}
+                                    className="w-4 h-4 rounded bg-slate-700 border-slate-600 text-orange-600 focus:ring-orange-500"
+                                />
+                                Lembrar de mim
+                            </label>
+                            <a href="#" className="text-xs font-bold text-orange-500 hover:underline">Esqueceu a senha?</a>
+                        </div>
+                    )}
+
+                    <button 
+                        type="submit" 
+                        className="w-full bg-white text-slate-900 font-black py-3 rounded-lg text-sm uppercase shadow-lg hover:bg-orange-500 hover:text-white transition-all !mt-6 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed"
+                        disabled={isSignUpDisabled}
+                    >
+                        {isLogin ? 'Acessar Plataforma' : 'Criar Conta'}
+                    </button>
+                </form>
+            </div>
+        </div>
+    );
+};
+
+export default LoginPage;
+
+// --- END OF FILE: pages/LoginPage.tsx ---
+
+
+// --- START OF FILE: pages/ProfilePage.tsx ---
+
+import React, { useState, useRef } from 'react';
+import { UserProfile, PRRecord, BodyMeasurement, UserRole } from '../types';
+import ImageCropperModal from '../components/ImageCropperModal';
+
+interface ProfilePageProps {
+  user: UserProfile;
+  prs: PRRecord[];
+  onUpdateUser: (user: UserProfile) => void;
+  onLogout: () => void;
+  viewAs: UserRole;
+  onToggleView: () => void;
+}
+
+const bioimpedanceFields: { key: keyof BodyMeasurement; label: string; unit: string; }[] = [
+    { key: 'weight_kg', label: 'Peso', unit: 'kg' },
+    { key: 'bodyFat_percent', label: 'Gordura Corporal', unit: '%' },
+    { key: 'muscleMass_kg', label: 'Massa Muscular', unit: 'kg' },
+    { key: 'bodyWater_percent', label: 'Água Corporal', unit: '%' },
+    { key: 'boneDensity_kg', label: 'Densidade Óssea', unit: 'kg' },
+    { key: 'visceralFat_level', label: 'Gordura Visceral', unit: 'Nível' },
+];
+
+const tapeFields: { key: keyof BodyMeasurement; label: string; unit: string; }[] = [
+    { key: 'chest_cm', label: 'Tórax', unit: 'cm' },
+    { key: 'abdomen_cm', label: 'Abdômen', unit: 'cm' },
+    { key: 'waist_cm', label: 'Cintura', unit: 'cm' },
+    { key: 'hips_cm', label: 'Quadril', unit: 'cm' },
+    { key: 'rightArm_cm', label: 'Braço D.', unit: 'cm' },
+    { key: 'leftArm_cm', label: 'Braço E.', unit: 'cm' },
+    { key: 'rightThigh_cm', label: 'Coxa D.', unit: 'cm' },
+    { key: 'leftThigh_cm', label: 'Coxa E.', unit: 'cm' },
+];
+
+
+const MeasurementsModal: React.FC<{
+    measurements: BodyMeasurement[];
+    onClose: () => void;
+    onAdd: (newMeasurement: BodyMeasurement) => void;
+}> = ({ measurements, onClose, onAdd }) => {
+    const [newData, setNewData] = useState<Partial<BodyMeasurement>>({});
+
+    const handleAdd = () => {
+        if (Object.keys(newData).length === 0) return;
+        onAdd({
+            date: new Date().toISOString().split('T')[0],
+            ...newData
+        });
+        setNewData({});
+    };
+
+    const renderMeasurementValue = (label: string, value: number | undefined, unit: string) => {
+        if (value === undefined) return null;
+        return (
+            <div>
+                <p className="text-lg font-black text-white italic">{value}</p>
+                <p className="text-[8px] text-slate-500 uppercase">{label} ({unit})</p>
+            </div>
+        )
+    }
+
+    return (
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 animate-in fade-in duration-300">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col">
+                <header className="p-4 flex justify-between items-center border-b border-slate-800">
+                    <h3 className="text-lg font-black text-white italic uppercase">Acompanhamento de Medidas</h3>
+                    <button onClick={onClose} className="text-slate-500 text-2xl">&times;</button>
+                </header>
+                <div className="p-4 space-y-6 overflow-y-auto">
+                    <div className="bg-slate-800 p-4 rounded-xl space-y-4">
+                        <h4 className="text-xs font-bold text-orange-500 uppercase">Nova Medição</h4>
+                        
+                        <div>
+                            <p className="text-sm font-bold text-slate-300 mb-2">Dados da Bioimpedância</p>
+                            <div className="grid grid-cols-2 gap-3">
+                                {bioimpedanceFields.map(field => (
+                                     <input key={field.key} type="number" placeholder={`${field.label} (${field.unit})`} className="bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white" value={newData[field.key] || ''} onChange={(e) => setNewData({...newData, [field.key]: parseFloat(e.target.value)})} />
+                                ))}
+                            </div>
+                        </div>
+                        
+                         <div>
+                            <p className="text-sm font-bold text-slate-300 mb-2">Medidas de Fita (Circunferências)</p>
+                            <div className="grid grid-cols-2 gap-3">
+                                {tapeFields.map(field => (
+                                     <input key={field.key} type="number" placeholder={`${field.label} (${field.unit})`} className="bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white" value={newData[field.key] || ''} onChange={(e) => setNewData({...newData, [field.key]: parseFloat(e.target.value)})} />
+                                ))}
+                            </div>
+                        </div>
+
+                        <button onClick={handleAdd} className="w-full bg-orange-600 text-white font-bold py-3 rounded-lg text-sm uppercase">Adicionar Medição</button>
+                    </div>
+
+                    <div className="space-y-3">
+                        <h4 className="text-xs font-bold text-slate-500 uppercase">Histórico</h4>
+                        {measurements.slice().reverse().map((m, i) => (
+                             <div key={i} className="bg-slate-950/50 p-4 rounded-lg">
+                                <p className="text-sm font-bold text-slate-300 mb-3">{new Date(m.date).toLocaleDateString('pt-BR', {weekday: 'long', day: '2-digit', month: 'long'})}</p>
+                                <div className="space-y-3">
+                                    <div className="grid grid-cols-3 gap-y-3 gap-x-2 text-center">
+                                        {bioimpedanceFields.map(f => renderMeasurementValue(f.label, m[f.key] as number | undefined, f.unit))}
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-y-3 gap-x-2 text-center pt-3 border-t border-slate-800/50">
+                                         {tapeFields.map(f => renderMeasurementValue(f.label, m[f.key] as number | undefined, f.unit))}
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+
+const ProfilePage: React.FC<ProfilePageProps> = ({ user, prs, onUpdateUser, onLogout, viewAs, onToggleView }) => {
+  const [showMeasurements, setShowMeasurements] = useState(false);
+  const [imageToCrop, setImageToCrop] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const latestMeasurement = user.measurements[user.measurements.length - 1];
+
+  const handleAddMeasurement = (newMeasurement: BodyMeasurement) => {
+    const updatedUser = {
+        ...user,
+        measurements: [...user.measurements, newMeasurement]
+    };
+    onUpdateUser(updatedUser);
+  };
+    
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const file = e.target.files[0];
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImageToCrop(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleCropComplete = (croppedImageUrl: string) => {
+    onUpdateUser({ ...user, avatarUrl: croppedImageUrl });
+    setImageToCrop(null);
+  };
+
+  return (
+    <>
+    <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileChange}
+        style={{ display: 'none' }}
+        accept="image/*"
+      />
+    {showMeasurements && (
+        <MeasurementsModal 
+            measurements={user.measurements} 
+            onClose={() => setShowMeasurements(false)}
+            onAdd={handleAddMeasurement}
+        />
+    )}
+    {imageToCrop && (
+        <ImageCropperModal
+            imageSrc={imageToCrop}
+            onCrop={handleCropComplete}
+            onClose={() => setImageToCrop(null)}
+        />
+    )}
+    <div className="p-4 space-y-8 animate-in slide-in-from-right duration-300">
+      <div className="text-center pt-4">
+        <div className="relative inline-block">
+          <div className="w-24 h-24 bg-gradient-to-tr from-orange-600 to-red-600 rounded-full p-1 mx-auto">
+            <img 
+              src={user.avatarUrl}
+              alt="Avatar" 
+              className="w-full h-full rounded-full border-4 border-slate-950 object-cover"
+            />
+          </div>
+          <button 
+            onClick={() => fileInputRef.current?.click()}
+            className="absolute bottom-0 right-0 bg-slate-800 border border-slate-700 w-8 h-8 rounded-full flex items-center justify-center text-xs"
+            aria-label="Alterar foto de perfil"
+            >
+            <i className="fa-solid fa-camera"></i>
+          </button>
+        </div>
+        <h2 className="text-2xl font-black text-white mt-4 tracking-tight">{user.name}</h2>
+        <p className="text-orange-500 font-bold text-xs uppercase tracking-widest">{user.boxName}</p>
+      </div>
+
+      <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 shadow-md">
+        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Medidas Recentes</h3>
+        <div className="grid grid-cols-2 gap-4 text-center">
+            <div>
+                <p className="text-2xl font-black text-white italic">{latestMeasurement?.weight_kg || '-'}</p>
+                <p className="text-[10px] text-slate-500 font-bold uppercase">Peso (kg)</p>
+            </div>
+            <div>
+                <p className="text-2xl font-black text-white italic">{latestMeasurement?.bodyFat_percent || '-'}</p>
+                <p className="text-[10px] text-slate-500 font-bold uppercase">Gordura Corporal (%)</p>
+            </div>
+        </div>
+        <button 
+            onClick={() => setShowMeasurements(true)}
+            className="mt-4 w-full bg-slate-800 text-slate-300 text-xs font-bold py-3 rounded-lg hover:bg-slate-700 transition-colors"
+        >
+            Acompanhar Medidas
+        </button>
+      </div>
+
+      <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden divide-y divide-slate-800">
+        {user.role === 'COACH' && (
+            <button onClick={onToggleView} className="w-full px-6 py-4 flex items-center justify-between group hover:bg-slate-800 transition-colors">
+              <div className="flex items-center gap-4">
+                <i className="fa-solid fa-right-left text-slate-500 group-hover:text-white"></i>
+                <span className="text-sm font-medium text-slate-200">{viewAs === 'COACH' ? 'Ver como Aluno' : 'Ver como Coach'}</span>
+              </div>
+              <i className="fa-solid fa-chevron-right text-xs text-slate-600"></i>
+            </button>
+        )}
+        <button className="w-full px-6 py-4 flex items-center justify-between group hover:bg-slate-800 transition-colors">
+          <div className="flex items-center gap-4">
+            <i className="fa-solid fa-user-gear text-slate-500 group-hover:text-white"></i>
+            <span className="text-sm font-medium text-slate-200">Configurações da Conta</span>
+          </div>
+          <i className="fa-solid fa-chevron-right text-xs text-slate-600"></i>
+        </button>
+        <button className="w-full px-6 py-4 flex items-center justify-between group hover:bg-slate-800 transition-colors">
+          <div className="flex items-center gap-4">
+            <i className="fa-solid fa-credit-card text-slate-500 group-hover:text-white"></i>
+            <span className="text-sm font-medium text-slate-200">Assinatura e Pagamentos</span>
+          </div>
+          <i className="fa-solid fa-chevron-right text-xs text-slate-600"></i>
+        </button>
+        <button onClick={onLogout} className="w-full px-6 py-4 flex items-center justify-between group hover:bg-red-950/20 transition-colors">
+          <div className="flex items-center gap-4">
+            <i className="fa-solid fa-right-from-bracket text-red-500"></i>
+            <span className="text-sm font-medium text-red-500">Sair</span>
+          </div>
+        </button>
+      </div>
+
+    </div>
+    </>
+  );
+};
+
+export default ProfilePage;
+
+// --- END OF FILE: pages/ProfilePage.tsx ---
+
+
+// --- START OF FILE: pages/ProgressPage.tsx ---
+
+import React, { useState, useMemo } from 'react';
+import { PRRecord, UserProfile, WODResult, WOD } from '../types';
+import { XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area, CartesianGrid } from 'recharts';
+import SkillRadarChart from '../components/SkillRadarChart';
+import { calculateSkillScores } from '../utils/skillUtils';
+import { getSkillAnalysis } from '../services/geminiService';
+
+interface ProgressPageProps {
+  user: UserProfile;
+  setPrs: React.Dispatch<React.SetStateAction<PRRecord[]>>;
+  allWods: WOD[];
+}
+
+const EFFORT_LEVELS: { [key: number]: { label: string; icon: string; color: string } } = {
+    1: { label: 'Fácil', icon: 'fa-regular fa-face-grin-beam', color: 'text-green-400' },
+    2: { label: 'Controlado', icon: 'fa-regular fa-face-smile', color: 'text-blue-400' },
+    3: { label: 'Desafiador', icon: 'fa-regular fa-face-meh', color: 'text-yellow-400' },
+    4: { label: 'Muito Difícil', icon: 'fa-regular fa-face-grimace', color: 'text-orange-400' },
+    5: { label: 'All Out', icon: 'fa-solid fa-skull', color: 'text-red-500' },
+};
+
+const FATIGUE_LEVELS: { [key: number]: { label: string; icon: string; color: string } } = {
+    1: { label: 'Ótimo', icon: 'fa-solid fa-battery-full', color: 'text-green-400' },
+    2: { label: 'Cansado', icon: 'fa-solid fa-battery-half', color: 'text-yellow-400' },
+    3: { label: 'Exausto', icon: 'fa-solid fa-battery-empty', color: 'text-red-500' },
+};
+
+
+const ProgressPage: React.FC<ProgressPageProps> = ({ user, setPrs, allWods }) => {
+  const [activeTab, setActiveTab] = useState<'habilidades' | 'prs' | 'wods'>('habilidades');
+  const [newMovement, setNewMovement] = useState('');
+  const [newWeight, setNewWeight] = useState('');
+  const [isAdding, setIsAdding] = useState(false);
+  const [skillAnalysis, setSkillAnalysis] = useState<string | null>(null);
+  const [loadingAnalysis, setLoadingAnalysis] = useState(false);
+  
+  const prs: PRRecord[] = []; // This should come from user or props. For now, empty.
+
+
+  const movements = useMemo(() => {
+    const unique = Array.from(new Set(prs.map(p => p.movement)));
+    return unique.sort();
+  }, [prs]);
+
+  const [selectedMovement, setSelectedMovement] = useState(movements[0] || '');
+
+  const chartData = useMemo(() => {
+    // Chart logic remains the same for PRs
+    const target = selectedMovement || (movements.length > 0 ? movements[0] : '');
+    if (!target) return [];
+    return prs
+      .filter(p => p.movement.toLowerCase() === target.toLowerCase())
+      .map(p => ({
+        date: new Date(p.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+        rawDate: new Date(p.date).getTime(),
+        weight: p.weight,
+        unit: p.unit
+      }))
+      .sort((a, b) => a.rawDate - b.rawDate);
+  }, [prs, selectedMovement, movements]);
+
+  const skillScores = useMemo(() => {
+    return calculateSkillScores(allWods, user.wodResults);
+  }, [allWods, user.wodResults]);
+
+  const handleGetSkillAnalysis = async () => {
+      setLoadingAnalysis(true);
+      const analysis = await getSkillAnalysis(skillScores);
+      setSkillAnalysis(analysis);
+      setLoadingAnalysis(false);
+  };
+
+  
+  const sortedWodResults = useMemo(() => {
+      return [...user.wodResults].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [user.wodResults]);
+
+  return (
+    <div className="p-4 pb-12 space-y-6 animate-in slide-in-from-right duration-300">
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-black text-white italic uppercase tracking-tighter">Evolução</h2>
+      </div>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-1 flex justify-center">
+        <button onClick={() => setActiveTab('habilidades')} className={`flex-1 py-2 text-xs font-bold rounded-lg ${activeTab === 'habilidades' ? 'bg-orange-600 text-white' : 'text-slate-400'}`}>Habilidades</button>
+        <button onClick={() => setActiveTab('prs')} className={`flex-1 py-2 text-xs font-bold rounded-lg ${activeTab === 'prs' ? 'bg-orange-600 text-white' : 'text-slate-400'}`}>Recordes (PRs)</button>
+        <button onClick={() => setActiveTab('wods')} className={`flex-1 py-2 text-xs font-bold rounded-lg ${activeTab === 'wods' ? 'bg-orange-600 text-white' : 'text-slate-400'}`}>Resultados de WODs</button>
+      </div>
+
+      {activeTab === 'habilidades' && (
+        <div className="space-y-6 animate-in fade-in">
+            <section className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl overflow-hidden">
+                <h3 className="text-sm font-black text-white uppercase italic tracking-widest mb-4">Radar de Habilidades</h3>
+                <div className="w-full h-64">
+                    <SkillRadarChart data={skillScores} />
+                </div>
+            </section>
+            <section className="bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-6 border border-slate-700/50">
+                <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 bg-orange-600 rounded-full flex items-center justify-center"><i className="fa-solid fa-robot text-white"></i></div>
+                    <h4 className="text-white font-bold text-sm">Análise do Coach IA</h4>
+                </div>
+                {!skillAnalysis && (
+                    <button onClick={handleGetSkillAnalysis} disabled={loadingAnalysis} className="w-full bg-white text-slate-900 font-black py-3 rounded-lg text-sm uppercase">
+                        {loadingAnalysis ? "Analisando..." : "Gerar Análise e Plano"}
+                    </button>
+                )}
+                {skillAnalysis && (
+                    <div className="mt-4 text-sm text-slate-300 bg-black/40 p-4 rounded-lg leading-relaxed whitespace-pre-line animate-in fade-in">
+                        {skillAnalysis}
+                    </div>
+                )}
+            </section>
+        </div>
+      )}
+
+      {activeTab === 'prs' && (
+        <div className="space-y-6 animate-in fade-in">
+            <div className="text-center py-12 bg-slate-900 rounded-2xl border-2 border-dashed border-slate-800">
+                <i className="fa-solid fa-trophy text-4xl text-slate-700 mb-3"></i>
+                <p className="text-sm font-bold text-white">Registro de PRs em breve!</p>
+                <p className="text-xs text-slate-500 mt-1">Acompanhe seus recordes pessoais aqui.</p>
+            </div>
+        </div>
+      )}
+
+      {activeTab === 'wods' && (
+         <div className="space-y-3 animate-in fade-in">
+            {sortedWodResults.length > 0 ? sortedWodResults.map(result => (
+                <div key={result.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <p className="text-xs font-bold text-slate-500">{new Date(result.date).toLocaleDateString('pt-BR', {weekday: 'long', day: '2-digit', month: 'long'})}</p>
+                    <h4 className="text-lg font-black text-orange-500 italic uppercase">{result.wodTitle}</h4>
+                    
+                    <div className="mt-4 grid grid-cols-2 gap-4 border-b border-slate-800 pb-4">
+                        <div>
+                            <p className="text-[9px] font-bold text-slate-400 uppercase">Score</p>
+                            <p className="text-xl font-black text-white">{result.score}</p>
+                        </div>
+                        {result.weightUsed_kg && (
+                             <div>
+                                <p className="text-[9px] font-bold text-slate-400 uppercase">Carga (PR)</p>
+                                <p className="text-xl font-black text-white">{result.weightUsed_kg}<span className="text-xs ml-1">kg</span></p>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-4">
+                        <div>
+                            <p className="text-[9px] font-bold text-slate-400 uppercase mb-1">Esforço</p>
+                            <div className={`flex items-center gap-2 ${EFFORT_LEVELS[result.effortLevel]?.color}`}>
+                                <i className={`${EFFORT_LEVELS[result.effortLevel]?.icon} text-lg`}></i>
+                                <span className="text-xs font-bold">{EFFORT_LEVELS[result.effortLevel]?.label}</span>
+                            </div>
+                        </div>
+                         <div>
+                            <p className="text-[9px] font-bold text-slate-400 uppercase mb-1">Sensação</p>
+                            <div className={`flex items-center gap-2 ${FATIGUE_LEVELS[result.fatigueLevel]?.color}`}>
+                                <i className={`${FATIGUE_LEVELS[result.fatigueLevel]?.icon} text-lg`}></i>
+                                <span className="text-xs font-bold">{FATIGUE_LEVELS[result.fatigueLevel]?.label}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )) : (
+                 <div className="text-center py-12 bg-slate-900 rounded-2xl border-2 border-dashed border-slate-800">
+                    <i className="fa-solid fa-list-check text-4xl text-slate-700 mb-3"></i>
+                    <p className="text-sm font-bold text-white">Nenhum resultado de WOD registrado.</p>
+                    <p className="text-xs text-slate-500 mt-1">Complete um treino na aba "WOD" para começar.</p>
+                </div>
+            )}
+         </div>
+      )}
+    </div>
+  );
+};
+
+export default ProgressPage;
+
+// --- END OF FILE: pages/ProgressPage.tsx ---
+
+
+// --- START OF FILE: pages/PublicProfilePage.tsx ---
+
+import React, { useState } from 'react';
+import { UserProfile, PRRecord, WODResult } from '../types';
+
+interface PublicProfilePageProps {
+  user: UserProfile;
+  prs: PRRecord[];
+}
+
+const PublicProfilePage: React.FC<PublicProfilePageProps> = ({ user, prs }) => {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  
+  const latestMeasurement = user.measurements[user.measurements.length - 1];
+  const sortedWodResults = [...user.wodResults].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  const handleAuth = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password === user.password) {
+      setIsAuthenticated(true);
+      setError(null);
+    } else {
+      setError('Senha incorreta. Tente novamente.');
+    }
+  };
+
+  if (!isAuthenticated) {
+    return (
+      <div className="h-screen flex flex-col justify-center items-center p-6 text-center animate-in fade-in duration-500">
+        <img src={user.avatarUrl} alt="Avatar" className="w-24 h-24 rounded-full border-4 border-slate-800 object-cover mx-auto" />
+        <h2 className="text-2xl font-black text-white mt-4 tracking-tight">Perfil de {user.name}</h2>
+        <p className="text-slate-500 text-sm mt-1">Insira a senha para visualizar o progresso.</p>
+        
+        <form onSubmit={handleAuth} className="w-full max-w-xs mt-8 space-y-4">
+          <input
+            type="password"
+            placeholder="Senha de acesso"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            required
+            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-orange-500 text-center"
+          />
+          {error && <p className="text-red-500 text-xs">{error}</p>}
+          <button type="submit" className="w-full bg-orange-600 text-white font-bold py-3 rounded-lg text-sm uppercase">
+            Desbloquear Perfil
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 pb-12 space-y-8 animate-in fade-in duration-500">
+       <header className="py-4 text-center">
+        <img src={user.avatarUrl} alt="Avatar" className="w-20 h-20 rounded-full border-4 border-slate-800 object-cover mx-auto" />
+        <h2 className="text-3xl font-black text-white mt-4 tracking-tighter">{user.name}</h2>
+        <p className="text-orange-500 font-bold text-xs uppercase tracking-widest">{user.boxName}</p>
+      </header>
+
+      {/* Medidas */}
+      <section>
+        <h3 className="text-sm font-black text-white uppercase italic tracking-widest mb-3">Medidas Recentes</h3>
+        <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+            <div>
+                <p className="text-2xl font-black text-white italic">{latestMeasurement?.weight_kg || '-'}</p>
+                <p className="text-[10px] text-slate-500 font-bold uppercase">Peso (kg)</p>
+            </div>
+            <div>
+                <p className="text-2xl font-black text-white italic">{latestMeasurement?.bodyFat_percent || '-'}</p>
+                <p className="text-[10px] text-slate-500 font-bold uppercase">Gordura (%)</p>
+            </div>
+             <div>
+                <p className="text-2xl font-black text-white italic">{latestMeasurement?.muscleMass_kg || '-'}</p>
+                <p className="text-[10px] text-slate-500 font-bold uppercase">Massa Muscular (kg)</p>
+            </div>
+             <div>
+                <p className="text-2xl font-black text-white italic">{latestMeasurement?.waist_cm || '-'}</p>
+                <p className="text-[10px] text-slate-500 font-bold uppercase">Cintura (cm)</p>
+            </div>
+        </div>
+      </section>
+      
+      {/* Resultados WODs */}
+       <section>
+        <h3 className="text-sm font-black text-white uppercase italic tracking-widest mb-3">Resultados de WODs</h3>
+         <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
+            {sortedWodResults.length > 0 ? sortedWodResults.map(result => (
+                <div key={result.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <p className="text-xs font-bold text-slate-500">{new Date(result.date).toLocaleDateString('pt-BR', {day: '2-digit', month: 'long'})}</p>
+                    <h4 className="text-base font-black text-orange-500 italic uppercase">{result.wodTitle}</h4>
+                     <div className="mt-2 grid grid-cols-2 gap-4">
+                        <div>
+                            <p className="text-[9px] font-bold text-slate-400 uppercase">Score</p>
+                            <p className="text-lg font-black text-white">{result.score}</p>
+                        </div>
+                        {result.weightUsed_kg && (
+                             <div>
+                                <p className="text-[9px] font-bold text-slate-400 uppercase">Carga</p>
+                                <p className="text-lg font-black text-white">{result.weightUsed_kg}<span className="text-xs ml-1">kg</span></p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )) : (
+                 <div className="text-center py-12 bg-slate-900 rounded-2xl border-2 border-dashed border-slate-800">
+                    <p className="text-sm text-slate-500">Nenhum resultado de WOD registrado.</p>
+                </div>
+            )}
+         </div>
+      </section>
+
+      {/* PRs */}
+      <section>
+        <h3 className="text-sm font-black text-white uppercase italic tracking-widest mb-3">Recordes Pessoais (PRs)</h3>
+        <div className="space-y-2">
+            {prs.length > 0 ? prs.map((pr, i) => (
+                <div key={i} className="bg-slate-900 border border-slate-800 rounded-lg p-3 flex justify-between items-center">
+                    <div>
+                        <p className="font-bold text-white text-sm">{pr.movement}</p>
+                        <p className="text-xs text-slate-500">{new Date(pr.date).toLocaleDateString('pt-BR')}</p>
+                    </div>
+                    <p className="text-xl font-black text-orange-500 italic">{pr.weight}<span className="text-sm ml-1">{pr.unit}</span></p>
+                </div>
+            )) : (
+                 <div className="text-center py-12 bg-slate-900 rounded-2xl border-2 border-dashed border-slate-800">
+                    <p className="text-sm text-slate-500">Nenhum recorde pessoal registrado.</p>
+                </div>
+            )}
+        </div>
+      </section>
+
+      <footer className="text-center pt-8">
+        <p className="text-xs text-slate-600">Perfil gerado por CrossWod Manager</p>
+      </footer>
+    </div>
+  );
+};
+
+export default PublicProfilePage;
+
+// --- END OF FILE: pages/PublicProfilePage.tsx ---
+
+
+// --- START OF FILE: pages/StudentsPage.tsx ---
+
+import React, { useState, useMemo } from 'react';
+import { StudentProfile, BodyMeasurement, PaymentStatus, WOD } from '../types';
+import RegisterStudentModal from '../components/RegisterStudentModal';
+import SkillRadarChart from '../components/SkillRadarChart';
+import { calculateSkillScores } from '../utils/skillUtils';
+
+
+const statusStyles: { [key in PaymentStatus]: { text: string; bg: string; dot: string } } = {
+  PAID: { text: 'text-green-400', bg: 'bg-green-500/10', dot: 'bg-green-500' },
+  DUE: { text: 'text-yellow-400', bg: 'bg-yellow-500/10', dot: 'bg-yellow-500' },
+  OVERDUE: { text: 'text-red-400', bg: 'bg-red-500/10', dot: 'bg-red-500' },
+};
+
+const bioimpedanceFields: { key: keyof BodyMeasurement; label: string; unit: string; }[] = [
+    { key: 'weight_kg', label: 'Peso', unit: 'kg' },
+    { key: 'bodyFat_percent', label: 'Gordura Corporal', unit: '%' },
+    { key: 'muscleMass_kg', label: 'Massa Muscular', unit: 'kg' },
+    { key: 'bodyWater_percent', label: 'Água Corporal', unit: '%' },
+    { key: 'boneDensity_kg', label: 'Densidade Óssea', unit: 'kg' },
+    { key: 'visceralFat_level', label: 'Gordura Visceral', unit: 'Nível' },
+];
+
+const tapeFields: { key: keyof BodyMeasurement; label: string; unit: string; }[] = [
+    { key: 'chest_cm', label: 'Tórax', unit: 'cm' },
+    { key: 'abdomen_cm', label: 'Abdômen', unit: 'cm' },
+    { key: 'waist_cm', label: 'Cintura', unit: 'cm' },
+    { key: 'hips_cm', label: 'Quadril', unit: 'cm' },
+    { key: 'rightArm_cm', label: 'Braço D.', unit: 'cm' },
+    { key: 'leftArm_cm', label: 'Braço E.', unit: 'cm' },
+    { key: 'rightThigh_cm', label: 'Coxa D.', unit: 'cm' },
+    { key: 'leftThigh_cm', label: 'Coxa E.', unit: 'cm' },
+];
+
+const StudentDetailModal: React.FC<{
+  student: StudentProfile;
+  allWods: WOD[];
+  onClose: () => void;
+  onUpdate: (student: StudentProfile) => void;
+  showToast: (message: string) => void;
+}> = ({ student, allWods, onClose, onUpdate, showToast }) => {
+    const [activeTab, setActiveTab] = useState<'payments' | 'measurements' | 'skills' | 'access'>('payments');
+    const [newData, setNewData] = useState<Partial<BodyMeasurement>>({});
+
+    const skillScores = useMemo(() => {
+        return calculateSkillScores(allWods, student.wodResults);
+    }, [allWods, student.wodResults]);
+
+    const analysis = useMemo(() => {
+        if (student.measurements.length < 2) {
+            return null;
+        }
+        const latest = student.measurements[student.measurements.length - 1];
+        const previous = student.measurements[student.measurements.length - 2];
+
+        const createMetricAnalysis = (key: keyof BodyMeasurement, positiveTrend: 'up' | 'down') => {
+            const latestValue = latest[key] as number | undefined;
+            const previousValue = previous[key] as number | undefined;
+
+            if (latestValue === undefined || previousValue === undefined) {
+                return { latestValue: latestValue, change: 0, trend: 'neutral' };
+            }
+
+            const change = latestValue - previousValue;
+            let trend: 'positive' | 'negative' | 'neutral' = 'neutral';
+            
+            if (change > 0.04) { // Using a small threshold to avoid floating point issues
+                trend = positiveTrend === 'up' ? 'positive' : 'negative';
+            } else if (change < -0.04) {
+                trend = positiveTrend === 'down' ? 'positive' : 'negative';
+            }
+
+            return { latestValue, change, trend };
+        };
+
+        return {
+            weight: createMetricAnalysis('weight_kg', 'down'),
+            bodyFat: createMetricAnalysis('bodyFat_percent', 'down'),
+            muscleMass: createMetricAnalysis('muscleMass_kg', 'up'),
+        };
+
+    }, [student.measurements]);
+
+    const handleMarkAsPaid = () => {
+        onUpdate({ ...student, paymentStatus: 'PAID' });
+        showToast('Pagamento registrado com sucesso!');
+    };
+
+    const handleAddMeasurement = () => {
+        if (Object.keys(newData).length === 0) return;
+        const newMeasurement: BodyMeasurement = {
+            date: new Date().toISOString().split('T')[0],
+            ...newData
+        };
+        const updatedStudent = {
+            ...student,
+            measurements: [...student.measurements, newMeasurement]
+        };
+        onUpdate(updatedStudent);
+        setNewData({});
+        showToast('Medida adicionada!');
+    };
+    
+    const handleGenerateLink = () => {
+        const newToken = `${student.id}-token-${Date.now()}`;
+        onUpdate({ ...student, shareableLinkToken: newToken });
+        showToast('Link de acesso gerado!');
+    };
+
+    const handleCopyLink = () => {
+        if (!student.shareableLinkToken) return;
+        const link = `${window.location.origin}/#/public/student/${student.shareableLinkToken}`;
+        navigator.clipboard.writeText(link);
+        showToast('Link copiado!');
+    }
+
+
+     const renderMeasurementValue = (label: string, value: number | undefined, unit: string) => {
+        if (value === undefined) return null;
+        return (
+            <div>
+                <p className="text-lg font-black text-white italic">{value}</p>
+                <p className="text-[8px] text-slate-500 uppercase">{label} ({unit})</p>
+            </div>
+        )
+    }
+    
+    const TrendIndicator: React.FC<{ analysis: { change: number; trend: 'positive' | 'negative' | 'neutral' }; unit: string }> = ({ analysis, unit }) => {
+        const trendConfig = {
+            positive: { color: 'text-green-400', icon: analysis.change > 0 ? 'fa-arrow-up' : 'fa-arrow-down' },
+            negative: { color: 'text-red-400', icon: analysis.change > 0 ? 'fa-arrow-up' : 'fa-arrow-down' },
+            neutral: { color: 'text-slate-500', icon: 'fa-minus' },
+        };
+        const config = trendConfig[analysis.trend];
+
+        return (
+            <div className={`flex items-center justify-center gap-1 text-xs font-bold ${config.color}`}>
+                <i className={`fa-solid ${config.icon}`}></i>
+                <span>{analysis.change.toFixed(1)}{unit}</span>
+            </div>
+        );
+    };
+
+
+    return (
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 animate-in fade-in duration-300">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col">
+                <header className="p-4 flex justify-between items-center border-b border-slate-800 flex-shrink-0">
+                    <div>
+                        <h3 className="text-lg font-black text-white italic uppercase">{student.name}</h3>
+                        <p className="text-xs text-slate-500 font-bold">Gerenciamento do Aluno</p>
+                    </div>
+                    <button onClick={onClose} className="text-slate-500 text-2xl">&times;</button>
+                </header>
+                
+                <div className="border-b border-slate-800 flex-shrink-0">
+                    <div className="px-4 flex gap-4 overflow-x-auto">
+                        <button onClick={() => setActiveTab('payments')} className={`py-3 text-sm font-bold border-b-2 flex-shrink-0 ${activeTab === 'payments' ? 'border-orange-500 text-orange-500' : 'border-transparent text-slate-500'}`}>Pagamentos</button>
+                        <button onClick={() => setActiveTab('measurements')} className={`py-3 text-sm font-bold border-b-2 flex-shrink-0 ${activeTab === 'measurements' ? 'border-orange-500 text-orange-500' : 'border-transparent text-slate-500'}`}>Medidas</button>
+                        <button onClick={() => setActiveTab('skills')} className={`py-3 text-sm font-bold border-b-2 flex-shrink-0 ${activeTab === 'skills' ? 'border-orange-500 text-orange-500' : 'border-transparent text-slate-500'}`}>Habilidades</button>
+                        <button onClick={() => setActiveTab('access')} className={`py-3 text-sm font-bold border-b-2 flex-shrink-0 ${activeTab === 'access' ? 'border-orange-500 text-orange-500' : 'border-transparent text-slate-500'}`}>Acesso</button>
+                    </div>
+                </div>
+
+                <div className="p-4 space-y-4 overflow-y-auto">
+                    {activeTab === 'payments' && (
+                        <div className="space-y-4 animate-in fade-in duration-300">
+                           <div className="bg-slate-800 p-4 rounded-xl text-center">
+                                <p className="text-xs text-slate-400 font-bold uppercase">Status da Mensalidade</p>
+                                <p className={`text-2xl font-black italic mt-1 ${statusStyles[student.paymentStatus].text}`}>{
+                                    { 'PAID': 'PAGO', 'DUE': 'PENDENTE', 'OVERDUE': 'ATRASADO' }[student.paymentStatus]
+                                }</p>
+                            </div>
+                            {student.paymentStatus !== 'PAID' && (
+                                <button onClick={handleMarkAsPaid} className="w-full bg-green-600 text-white font-bold py-3 rounded-lg text-sm uppercase flex items-center justify-center gap-2">
+                                    <i className="fa-solid fa-check"></i> Registrar Pagamento
+                                </button>
+                            )}
+                        </div>
+                    )}
+                    {activeTab === 'measurements' && (
+                         <div className="space-y-6 animate-in fade-in duration-300">
+                            {analysis && (
+                                <div className="bg-slate-800 p-4 rounded-xl">
+                                    <h4 className="text-xs font-bold text-orange-500 uppercase mb-3">Análise de Evolução (Últimas 2 Medições)</h4>
+                                    <div className="grid grid-cols-3 gap-3">
+                                        <div className="bg-slate-900 p-3 rounded-lg text-center">
+                                            <p className="text-[10px] text-slate-400 uppercase font-bold">Peso</p>
+                                            <p className="text-xl font-black text-white italic">{analysis.weight.latestValue?.toFixed(1) ?? '-'}kg</p>
+                                            <TrendIndicator analysis={analysis.weight} unit="kg" />
+                                        </div>
+                                        <div className="bg-slate-900 p-3 rounded-lg text-center">
+                                            <p className="text-[10px] text-slate-400 uppercase font-bold">Gordura</p>
+                                            <p className="text-xl font-black text-white italic">{analysis.bodyFat.latestValue?.toFixed(1) ?? '-'}%</p>
+                                            <TrendIndicator analysis={analysis.bodyFat} unit="%" />
+                                        </div>
+                                        <div className="bg-slate-900 p-3 rounded-lg text-center">
+                                            <p className="text-[10px] text-slate-400 uppercase font-bold">Músculo</p>
+                                            <p className="text-xl font-black text-white italic">{analysis.muscleMass.latestValue?.toFixed(1) ?? '-'}kg</p>
+                                            <TrendIndicator analysis={analysis.muscleMass} unit="kg" />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                            <div className="bg-slate-800 p-4 rounded-xl space-y-4">
+                                <h4 className="text-xs font-bold text-orange-500 uppercase">Nova Medição</h4>
+                                <div>
+                                    <p className="text-sm font-bold text-slate-300 mb-2">Dados da Bioimpedância</p>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {bioimpedanceFields.map(field => (
+                                             <input key={field.key} type="number" placeholder={`${field.label} (${field.unit})`} className="bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white" value={newData[field.key] || ''} onChange={(e) => setNewData({...newData, [field.key]: parseFloat(e.target.value)})} />
+                                        ))}
+                                    </div>
+                                </div>
+                                <div>
+                                    <p className="text-sm font-bold text-slate-300 mb-2">Medidas de Fita (Circunferências)</p>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {tapeFields.map(field => (
+                                             <input key={field.key} type="number" placeholder={`${field.label} (${field.unit})`} className="bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white" value={newData[field.key] || ''} onChange={(e) => setNewData({...newData, [field.key]: parseFloat(e.target.value)})} />
+                                        ))}
+                                    </div>
+                                </div>
+                                <button onClick={handleAddMeasurement} className="w-full bg-orange-600 text-white font-bold py-3 rounded-lg text-sm uppercase">Adicionar Medição</button>
+                            </div>
+                             <div className="space-y-3">
+                                <h4 className="text-xs font-bold text-slate-500 uppercase">Histórico</h4>
+                                {student.measurements.slice().reverse().map((m, i) => (
+                                     <div key={i} className="bg-slate-950/50 p-4 rounded-lg">
+                                        <p className="text-sm font-bold text-slate-300 mb-3">{new Date(m.date).toLocaleDateString('pt-BR', {weekday: 'long', day: '2-digit', month: 'long'})}</p>
+                                        <div className="space-y-3">
+                                            <div className="grid grid-cols-3 gap-y-3 gap-x-2 text-center">
+                                                {bioimpedanceFields.map(f => renderMeasurementValue(f.label, m[f.key] as number | undefined, f.unit))}
+                                            </div>
+                                            <div className="grid grid-cols-3 gap-y-3 gap-x-2 text-center pt-3 border-t border-slate-800/50">
+                                                 {tapeFields.map(f => renderMeasurementValue(f.label, m[f.key] as number | undefined, f.unit))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                    {activeTab === 'skills' && (
+                        <div className="animate-in fade-in duration-300">
+                             <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-xl overflow-hidden">
+                                <h3 className="text-sm font-black text-white uppercase italic tracking-widest mb-4">Radar de Habilidades</h3>
+                                <div className="w-full h-64">
+                                    <SkillRadarChart data={skillScores} />
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    {activeTab === 'access' && (
+                        <div className="space-y-4 animate-in fade-in duration-300">
+                            <div className="bg-slate-800 p-4 rounded-xl space-y-3">
+                                <h4 className="text-sm font-bold text-slate-300">Link Público do Perfil</h4>
+                                <p className="text-xs text-slate-400">
+                                    Este link permite que o aluno visualize seu progresso sem precisar do app. O acesso é protegido pela senha do aluno.
+                                </p>
+                                {student.shareableLinkToken ? (
+                                    <div className="relative">
+                                        <input 
+                                            type="text" 
+                                            readOnly 
+                                            value={`${window.location.origin}/#/public/student/${student.shareableLinkToken}`}
+                                            className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-slate-400 pr-10"
+                                        />
+                                        <button onClick={handleCopyLink} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white">
+                                            <i className="fa-solid fa-copy"></i>
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <p className="text-center py-4 text-sm text-slate-500">Nenhum link gerado.</p>
+                                )}
+                            </div>
+                            <button onClick={handleGenerateLink} className="w-full bg-orange-600 text-white font-bold py-3 rounded-lg text-sm uppercase flex items-center justify-center gap-2">
+                                <i className="fa-solid fa-sync"></i> 
+                                {student.shareableLinkToken ? 'Gerar Novo Link' : 'Gerar Link de Acesso'}
+                            </button>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+
+const StudentsPage: React.FC<{
+  students: StudentProfile[];
+  allWods: WOD[];
+  onUpdateStudent: (student: StudentProfile) => void;
+  onRegisterStudent: (name: string, email: string, password: string) => boolean;
+  showToast: (message: string) => void;
+}> = ({ students, allWods, onUpdateStudent, onRegisterStudent, showToast }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedStudent, setSelectedStudent] = useState<StudentProfile | null>(null);
+  const [isRegistering, setIsRegistering] = useState(false);
+
+  const filteredStudents = useMemo(() => {
+    return students.filter(s =>
+      s.name.toLowerCase().includes(searchTerm.toLowerCase())
+    ).sort((a,b) => a.name.localeCompare(b.name));
+  }, [students, searchTerm]);
+  
+  const handleRegister = (name: string, email: string, password: string): boolean => {
+      const success = onRegisterStudent(name, email, password);
+      if (success) {
+          setIsRegistering(false);
+      }
+      return success;
+  }
+
+  return (
+    <>
+      {selectedStudent && (
+        <StudentDetailModal
+          student={selectedStudent}
+          allWods={allWods}
+          onClose={() => setSelectedStudent(null)}
+          onUpdate={(updated) => {
+            onUpdateStudent(updated);
+            setSelectedStudent(updated); 
+          }}
+          showToast={showToast}
+        />
+      )}
+      {isRegistering && (
+          <RegisterStudentModal
+            onClose={() => setIsRegistering(false)}
+            onRegister={handleRegister}
+          />
+      )}
+      <div className="p-4 pb-12 space-y-6 animate-in slide-in-from-right duration-300">
+        <div className="flex justify-between items-center">
+            <h2 className="text-2xl font-black text-white italic uppercase tracking-tighter">Alunos</h2>
+            <button onClick={() => setIsRegistering(true)} className="flex items-center gap-2 bg-orange-600 text-white text-xs font-bold px-3 py-2 rounded-lg">
+                <i className="fa-solid fa-user-plus"></i>
+                <span>Cadastrar</span>
+            </button>
+        </div>
+        
+        <div className="relative">
+          <input
+            type="text"
+            placeholder="Buscar aluno..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-10 pr-4 py-3 text-sm text-white"
+          />
+          <i className="fa-solid fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-600"></i>
+        </div>
+
+        <div className="space-y-2">
+            {filteredStudents.map(student => (
+                <button key={student.id} onClick={() => setSelectedStudent(student)} className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between text-left hover:border-orange-500/30 transition-colors">
+                    <div className="flex items-center gap-3">
+                        <img src={student.avatarUrl} alt={student.name} className="w-10 h-10 rounded-full object-cover" />
+                        <div>
+                            <p className="text-white font-bold text-sm">{student.name}</p>
+                            <p className="text-slate-500 text-[10px] uppercase">Último Check-in: {new Date(student.lastCheckin).toLocaleDateString('pt-BR')}</p>
+                        </div>
+                    </div>
+                    <div className={`px-2 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${statusStyles[student.paymentStatus].bg} ${statusStyles[student.paymentStatus].text}`}>
+                        <div className={`w-1.5 h-1.5 rounded-full ${statusStyles[student.paymentStatus].dot}`}></div>
+                        <span>{{ 'PAID': 'Pago', 'DUE': 'Pendente', 'OVERDUE': 'Atrasado' }[student.paymentStatus]}</span>
+                    </div>
+                </button>
+            ))}
+        </div>
+      </div>
+    </>
+  );
+};
+
+export default StudentsPage;
+
+// --- END OF FILE: pages/StudentsPage.tsx ---
+
+
+// --- START OF FILE: pages/WodPage.tsx ---
+
+import React, { useState, useMemo, useEffect } from 'react';
+import { WOD, UserProfile, WODResult, UserRole } from '../types';
+import { getScalingAdvice } from '../services/geminiService';
+import jsPDF from 'jspdf';
+import { getNextDateForDay } from '../utils/dateUtils';
+
+interface WodPageProps {
+  weeklyWods: WOD[];
+  selectedWod: WOD | undefined;
+  setSelectedWod: (wod: WOD | undefined) => void;
+  user: UserProfile;
+  viewAs: UserRole;
+  onUpdateWod: (updatedWod: WOD) => void;
+  onLogWodResult: (result: WODResult) => void;
+}
+
+const EditWodForm: React.FC<{
+    wod: WOD;
+    onSave: (updatedWod: WOD) => void;
+    onCancel: () => void;
+}> = ({ wod, onSave, onCancel }) => {
+    const [formData, setFormData] = useState<WOD>(wod);
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const { name, value } = e.target;
+        
+        if (name.includes('.')) {
+            const [outer, inner] = name.split('.');
+            setFormData(prev => ({
+                ...prev,
+                [outer]: { ...prev[outer as keyof WOD], [inner]: value }
+            }));
+        } else {
+            setFormData(prev => ({ ...prev, [name]: value }));
+        }
+    };
+    
+    const handleArrayChange = (e: React.ChangeEvent<HTMLTextAreaElement>, part: 'warmup' | 'strength' | 'metcon') => {
+        const value = e.target.value.split('\n');
+        if (part === 'strength') {
+            setFormData(prev => ({ ...prev, strength: { ...prev.strength, stations: value } }));
+        } else if (part === 'metcon') {
+            setFormData(prev => ({ ...prev, metcon: { ...prev.metcon, movements: value } }));
+        } else {
+            setFormData(prev => ({ ...prev, warmup: value }));
+        }
+    };
+    
+    return (
+        <div className="p-4 space-y-4 animate-in fade-in duration-300">
+            <h2 className="text-xl font-bold text-white">Editar WOD</h2>
+            
+            <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-400">Título do WOD</label>
+                <input type="text" name="title" value={formData.title} onChange={handleInputChange} className="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-white" />
+            </div>
+
+            <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-400">Aquecimento (um por linha)</label>
+                <textarea rows={4} value={formData.warmup.join('\n')} onChange={e => handleArrayChange(e, 'warmup')} className="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-white" />
+            </div>
+
+            <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-400">Título da Força</label>
+                <input type="text" name="strength.title" value={formData.strength.title} onChange={handleInputChange} className="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-white" />
+                <label className="text-xs font-bold text-slate-400">Estações da Força (uma por linha)</label>
+                <textarea rows={4} value={formData.strength.stations.join('\n')} onChange={e => handleArrayChange(e, 'strength')} className="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-white" />
+            </div>
+
+            <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-400">Descrição do Metcon</label>
+                <input type="text" name="metcon.description" value={formData.metcon.description} onChange={handleInputChange} className="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-white" />
+                <label className="text-xs font-bold text-slate-400">Movimentos do Metcon (um por linha)</label>
+                <textarea rows={4} value={formData.metcon.movements.join('\n')} onChange={e => handleArrayChange(e, 'metcon')} className="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-white" />
+            </div>
+
+            <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-400">Notas do Coach</label>
+                <textarea name="coachNotes" rows={3} value={formData.coachNotes} onChange={handleInputChange} className="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-white" />
+            </div>
+
+            <div className="flex gap-2 pt-4">
+                <button onClick={() => onSave(formData)} className="flex-1 bg-green-600 text-white font-bold py-3 rounded-lg text-sm">Salvar Alterações</button>
+                <button onClick={onCancel} className="flex-1 bg-slate-700 text-white font-bold py-3 rounded-lg text-sm">Cancelar</button>
+            </div>
+        </div>
+    );
+};
+
+const EFFORT_LEVELS = [
+    { level: 1, label: 'Fácil', icon: 'fa-regular fa-face-grin-beam' },
+    { level: 2, label: 'Controlado', icon: 'fa-regular fa-face-smile' },
+    { level: 3, label: 'Desafiador', icon: 'fa-regular fa-face-meh' },
+    { level: 4, label: 'Muito Difícil', icon: 'fa-regular fa-face-grimace' },
+    { level: 5, label: 'All Out', icon: 'fa-solid fa-skull' },
+];
+
+const FATIGUE_LEVELS = [
+    { level: 1, label: 'Ótimo', icon: 'fa-solid fa-battery-full' },
+    { level: 2, label: 'Cansado', icon: 'fa-solid fa-battery-half' },
+    { level: 3, label: 'Exausto', icon: 'fa-solid fa-battery-empty' },
+];
+
+const LogWodResult: React.FC<{ 
+    wod: WOD;
+    user: UserProfile;
+    onLogResult: (result: WODResult) => void;
+}> = ({ wod, user, onLogResult }) => {
+
+    const existingResult = useMemo(() => {
+        return user.wodResults.find(r => r.wodId === wod.id && r.date === wod.date);
+    }, [user.wodResults, wod]);
+    
+    const [score, setScore] = useState(existingResult?.score || '');
+    const [weight, setWeight] = useState(existingResult?.weightUsed_kg?.toString() || '');
+    const [effortLevel, setEffortLevel] = useState(existingResult?.effortLevel || 0);
+    const [fatigueLevel, setFatigueLevel] = useState(existingResult?.fatigueLevel || 0);
+    const [isEditing, setIsEditing] = useState(!existingResult);
+
+    useEffect(() => {
+        const result = user.wodResults.find(r => r.wodId === wod.id && r.date === wod.date);
+        setScore(result?.score || '');
+        setWeight(result?.weightUsed_kg?.toString() || '');
+        setEffortLevel(result?.effortLevel || 0);
+        setFatigueLevel(result?.fatigueLevel || 0);
+        setIsEditing(!result);
+    }, [wod, user.wodResults]);
+
+    const handleSave = () => {
+        if (!score || !effortLevel || !fatigueLevel) {
+            // Simple validation, a toast could be shown here
+            return;
+        }
+        const newResult: WODResult = {
+            id: existingResult?.id || `${wod.id}-${user.id}`,
+            wodId: wod.id,
+            wodTitle: wod.title,
+            studentId: user.id,
+            date: wod.date,
+            score,
+            weightUsed_kg: weight ? parseFloat(weight) : undefined,
+            effortLevel,
+            fatigueLevel
+        };
+        onLogResult(newResult);
+        setIsEditing(false);
+    };
+
+    if (!isEditing && existingResult) {
+        return (
+            <div className="bg-slate-900 rounded-2xl p-5 border border-green-500/30">
+                <div className="flex justify-between items-center">
+                    <h3 className="text-green-500 font-bold uppercase text-xs flex items-center gap-2"><i className="fa-solid fa-clipboard-check"></i> Meu Resultado</h3>
+                    <button onClick={() => setIsEditing(true)} className="text-xs text-slate-400 font-bold">EDITAR</button>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-4">
+                    <div>
+                        <p className="text-xs text-slate-500 font-bold uppercase">SCORE</p>
+                        <p className="text-xl font-black text-white italic">{existingResult.score}</p>
+                    </div>
+                     {existingResult.weightUsed_kg && (
+                        <div>
+                            <p className="text-xs text-slate-500 font-bold uppercase">CARGA (PR)</p>
+                            <p className="text-xl font-black text-white italic">{existingResult.weightUsed_kg} kg</p>
+                        </div>
+                     )}
+                </div>
+            </div>
+        )
+    }
+
+    return (
+        <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 space-y-4">
+            <h3 className="text-orange-500 font-bold uppercase text-xs flex items-center gap-2"><i className="fa-solid fa-pen-to-square"></i> Registrar meu Resultado</h3>
+            <div className="grid grid-cols-2 gap-3">
+                <input type="text" placeholder="Score (tempo, rounds, reps)" value={score} onChange={e => setScore(e.target.value)} className="bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-white col-span-2" />
+                <input type="number" placeholder="Carga Usada (kg)" value={weight} onChange={e => setWeight(e.target.value)} className="bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-white col-span-2" />
+            </div>
+            <div>
+                <p className="text-xs text-slate-400 font-bold mb-2">Nível de Esforço (RPE)</p>
+                <div className="flex justify-between gap-1">
+                    {EFFORT_LEVELS.map(item => (
+                        <button key={item.level} onClick={() => setEffortLevel(item.level)} className={`flex-1 flex flex-col items-center p-2 rounded-lg text-center ${effortLevel === item.level ? 'bg-orange-600 text-white' : 'bg-slate-800 text-slate-400'}`}>
+                           <i className={`${item.icon} text-lg`}></i>
+                           <span className="text-[9px] mt-1 font-bold">{item.label}</span>
+                        </button>
+                    ))}
+                </div>
+            </div>
+             <div>
+                <p className="text-xs text-slate-400 font-bold mb-2">Sensação Pós-treino</p>
+                <div className="flex justify-between gap-2">
+                     {FATIGUE_LEVELS.map(item => (
+                        <button key={item.level} onClick={() => setFatigueLevel(item.level)} className={`flex-1 flex items-center justify-center gap-2 p-2 rounded-lg ${fatigueLevel === item.level ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'}`}>
+                            <i className={item.icon}></i>
+                           <span className="text-xs font-bold">{item.label}</span>
+                        </button>
+                    ))}
+                </div>
+            </div>
+            <button onClick={handleSave} className="w-full bg-white text-slate-900 font-black py-3 rounded-lg text-sm uppercase">Salvar Resultado</button>
+        </div>
+    )
+}
+
+
+const DaySelector: React.FC<{
+  weeklyWods: WOD[];
+  selectedWod: WOD | undefined;
+  onSelect: (wod: WOD | undefined) => void;
+}> = ({ weeklyWods, selectedWod, onSelect }) => {
+  const daysOfWeek = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  
+  const handleSelectDay = (dayIndex: number) => {
+    const targetDate = getNextDateForDay(dayIndex).toISOString().split('T')[0];
+    const wodForDay = weeklyWods.find(w => w.date === targetDate);
+    onSelect(wodForDay);
+  };
+
+  return (
+    <div className="flex justify-between gap-1 px-4">
+      {daysOfWeek.map((day, index) => {
+        const date = getNextDateForDay(index);
+        const wodExists = weeklyWods.some(w => w.date === date.toISOString().split('T')[0]);
+        const isSelected = selectedWod?.date === date.toISOString().split('T')[0];
+
+        return (
+          <button
+            key={day}
+            onClick={() => handleSelectDay(index)}
+            className={`flex-1 py-2 rounded-lg flex flex-col items-center gap-1 transition-all text-center ${
+              isSelected
+                ? 'bg-orange-600 text-white shadow-lg scale-105'
+                : wodExists
+                ? 'bg-slate-800 text-slate-300'
+                : 'bg-slate-900 text-slate-600'
+            }`}
+          >
+            <span className="text-[9px] font-bold uppercase">{day}</span>
+            <span className="text-xs font-black">{date.getDate()}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+
+const WodPage: React.FC<WodPageProps> = ({ weeklyWods, selectedWod, setSelectedWod, user, viewAs, onUpdateWod, onLogWodResult }) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [scalingAdvice, setScalingAdvice] = useState<string | null>(null);
+  const [loadingAdvice, setLoadingAdvice] = useState(false);
+  
+  const generatePdf = (wod: WOD) => {
+    const doc = new jsPDF();
+    // PDF generation logic...
+    doc.save(`WOD_${user.boxName.replace(/\s/g, '_')}_${wod.date}.pdf`);
+  };
+
+  const handleSaveWod = (updatedWod: WOD) => {
+    onUpdateWod(updatedWod);
+    setIsEditing(false);
+  };
+
+  const WodContent = () => {
+    if (!selectedWod) {
+      return (
+        <div className="p-4 text-center">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl py-12 px-6">
+            <i className="fa-solid fa-bed text-5xl text-slate-700 mb-4"></i>
+            <h2 className="text-xl font-black text-white italic uppercase">Dia de Descanso</h2>
+            <p className="text-slate-500 text-sm mt-2">Aproveite para recuperar. O descanso é parte do treino!</p>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="p-4 pb-12 space-y-6 animate-in slide-in-from-right duration-300">
+        <div className="flex justify-between items-start">
+          <div className="flex-1">
+            <span className="bg-orange-500/10 text-orange-500 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-widest">Treino do Dia</span>
+            <h2 className="text-3xl font-black text-white mt-1 italic uppercase tracking-tighter">{selectedWod.title}</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <button 
+              onClick={() => generatePdf(selectedWod)}
+              className="bg-slate-800 text-slate-300 w-10 h-10 rounded-full flex items-center justify-center border border-slate-700 hover:text-orange-500 transition-colors"
+              title="Gerar PDF do Treino"
+            >
+              <i className="fa-solid fa-file-arrow-down"></i>
+            </button>
+            {viewAs === 'COACH' && (
+              <button 
+                onClick={() => setIsEditing(true)}
+                className="bg-slate-800 text-slate-300 w-10 h-10 rounded-full flex items-center justify-center border border-slate-700"
+              >
+                <i className="fa-solid fa-pen-to-square"></i>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800">
+            <h3 className="text-orange-500 font-bold uppercase text-xs mb-3 flex items-center gap-2"><i className="fa-solid fa-fire"></i> Aquecimento</h3>
+            <ul className="space-y-2">
+              {selectedWod.warmup.map((step, i) => <li key={i} className="text-slate-300 text-sm">{step}</li>)}
+            </ul>
+          </div>
+          
+          <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800">
+            <h3 className="text-blue-500 font-bold uppercase text-xs mb-3 flex items-center gap-2"><i className="fa-solid fa-dumbbell"></i> Força / Técnica</h3>
+            <p className="text-slate-400 text-xs italic mb-4">{selectedWod.strength.title}</p>
+            <ul className="space-y-2">
+                {selectedWod.strength.stations.map((station, i) => (
+                    <li key={i} className="text-slate-300 text-sm flex items-start">
+                        <span className="text-blue-500/50 mr-2 mt-1">&#9656;</span>
+                        <span>{station}</span>
+                    </li>
+                ))}
+            </ul>
+          </div>
+
+          <div className="bg-slate-800 rounded-2xl p-6 border-2 border-orange-500/20 shadow-xl">
+            <h3 className="text-white font-black uppercase text-xl italic tracking-tighter mb-4">Metcon</h3>
+            <p className="text-orange-500 font-black text-lg mb-4">{selectedWod.metcon.description}</p>
+            <ul className="space-y-3">
+                {selectedWod.metcon.movements.map((movement, i) => (
+                    <li key={i} className="text-slate-200 text-base font-medium flex items-center">
+                        <i className="fa-solid fa-check text-orange-500 mr-3"></i>
+                        <span>{movement}</span>
+                    </li>
+                ))}
+            </ul>
+          </div>
+          
+          <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800">
+            <h3 className="text-green-500 font-bold uppercase text-xs mb-3 flex items-center gap-2"><i className="fa-solid fa-clipboard-user"></i> Notas do Coach</h3>
+            <p className="text-slate-400 text-sm whitespace-pre-line">{selectedWod.coachNotes}</p>
+          </div>
+
+          {viewAs === 'STUDENT' && <LogWodResult wod={selectedWod} user={user} onLogResult={onLogWodResult} />}
+
+          {viewAs === 'STUDENT' && (
+            <div className="bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-6 border border-slate-700/50">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 bg-orange-600 rounded-full flex items-center justify-center"><i className="fa-solid fa-robot text-white"></i></div>
+                <h4 className="text-white font-bold text-sm">IA Coach: Opções de Escalonamento</h4>
+              </div>
+              <button 
+                onClick={async () => {
+                  setLoadingAdvice(true);
+                  const advice = await getScalingAdvice(selectedWod.metcon.description, user.level);
+                  setScalingAdvice(advice);
+                  setLoadingAdvice(false);
+                }}
+                disabled={loadingAdvice}
+                className="w-full bg-white text-slate-900 font-black py-3 rounded-lg text-sm uppercase"
+              >
+                {loadingAdvice ? "Analisando..." : "Adaptar Treino para meu Nível"}
+              </button>
+              {scalingAdvice && <div className="mt-4 text-xs text-slate-400 bg-black/40 p-4 rounded-lg leading-relaxed">{scalingAdvice}</div>}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <DaySelector weeklyWods={weeklyWods} selectedWod={selectedWod} onSelect={setSelectedWod} />
+      {isEditing && selectedWod ? (
+          <EditWodForm wod={selectedWod} onSave={handleSaveWod} onCancel={() => setIsEditing(false)} />
+      ) : (
+          <WodContent />
+      )}
+    </div>
+  );
+};
+
+export default WodPage;
+
+// --- END OF FILE: pages/WodPage.tsx ---
+
+
+// =================================================================================
+// PASTA: services/
+// =================================================================================
+
+// --- START OF FILE: services/geminiService.ts ---
+
+import { GoogleGenAI, Type } from "@google/genai";
+
+const getAIClient = () => {
+  // IMPORTANT: Replace with your actual API key or use environment variables.
+  // For security, it's best to load this from a secure place, not hardcode it.
+  const API_KEY = ""; // <-- ADD YOUR GEMINI API KEY HERE
+  if (!API_KEY) {
+    console.warn("Gemini API key is not set. AI features will be disabled.");
+    // Return a mock client or handle it gracefully
+    return null;
+  }
+  return new GoogleGenAI({ apiKey: API_KEY });
+};
+
+export const getScalingAdvice = async (wodDescription: string, userLevel: string, injuries: string = "none") => {
+  const ai = getAIClient();
+  if (!ai) return "AI Coach indisponível. Verifique a configuração da chave de API.";
+
+  const prompt = `Como um coach profissional de CrossFit, forneça opções de escalonamento para o seguinte WOD, com base nos detalhes do usuário. A resposta deve ser em português (pt-BR).
+  
+  WOD: ${wodDescription}
+  Nível do Usuário: ${userLevel}
+  Lesões/Limitações Atuais: ${injuries}
+  
+  Forneça uma resposta estruturada e concisa com:
+  1.  **Sugestão Principal:** A adaptação mais direta para o treino.
+  2.  **Alternativas de Movimento:** Substituições para exercícios específicos.
+  3.  **Conselho Tático:** Dicas sobre como abordar o estímulo do treino (ritmo, estratégia).
+  
+  Mantenha o tom profissional, motivador e direto ao ponto.`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: prompt,
+    });
+    return response.text;
+  } catch (error) {
+    console.error("AI scaling error:", error);
+    return "Não foi possível obter a dica da IA no momento. Por favor, consulte seu coach.";
+  }
+};
+
+export const getSkillAnalysis = async (skillData: { skill: string, score: number }[]) => {
+  const ai = getAIClient();
+  if (!ai) return "AI Coach indisponível. Verifique a configuração da chave de API.";
+
+  const lowestSkill = skillData.reduce((min, p) => p.score < min.score ? p : min, skillData[0]);
+  
+  const prompt = `Como um coach de CrossFit de elite, analise os seguintes scores de habilidade de um atleta (onde 10 é o máximo).
+  O ponto mais fraco identificado é "${lowestSkill.skill}" com score ${lowestSkill.score}.
+  
+  Dados de Habilidade: ${JSON.stringify(skillData)}
+  
+  Forneça uma análise concisa e motivadora em português (pt-BR):
+  1.  **Diagnóstico Rápido:** Uma frase impactante sobre o ponto a ser melhorado.
+  2.  **Plano de Ação:** Duas dicas práticas e específicas (exercícios, focos técnicos) para o atleta trabalhar essa fraqueza.
+  3.  **Reforço Positivo:** Uma frase final de encorajamento.
+  
+  Mantenha o tom direto, profissional e inspirador. A resposta deve ser apenas o texto da análise.`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: prompt,
+    });
+    return response.text;
+  } catch (error) {
+    console.error("AI skill analysis error:", error);
+    return "Não foi possível obter a análise da IA no momento. Por favor, consulte seu coach.";
+  }
+};
+
+// --- END OF FILE: services/geminiService.ts ---
+
+
+// =================================================================================
+// PASTA: utils/
+// =================================================================================
+
+// --- START OF FILE: utils/dateUtils.ts ---
+
+/**
+ * Calculates the next occurrence of a given day of the week.
+ * @param dayOfWeek - The day of the week (0=Sunday, 1=Monday, ..., 6=Saturday).
+ * @returns A Date object for the next occurrence of that day.
+ */
+export const getNextDateForDay = (dayOfWeek: number): Date => {
+  const today = new Date();
+  const resultDate = new Date(today.getTime());
+  
+  resultDate.setDate(today.getDate() + (dayOfWeek + 7 - today.getDay()) % 7);
+  
+  return resultDate;
+};
+
+// --- END OF FILE: utils/dateUtils.ts ---
+
+
+// --- START OF FILE: utils/skillUtils.ts ---
+
+import { WOD, WODResult, SkillCategory } from '../types';
+
+export const SKILL_CATEGORIES: SkillCategory[] = ['Força', 'Potência', 'Resistência', 'Ginástica', 'Cardio', 'Técnica'];
+const MAX_SCORE = 10;
+
+export const calculateSkillScores = (allWods: WOD[], results: WODResult[]) => {
+    const scores: { [key in SkillCategory]: number } = {
+        'Força': 0,
+        'Potência': 0,
+        'Resistência': 0,
+        'Ginástica': 0,
+        'Cardio': 0,
+        'Técnica': 0,
+    };
+
+    results.forEach(result => {
+        const wod = allWods.find(w => w.id === result.wodId);
+        if (wod && scores[wod.category] < MAX_SCORE) {
+            // A simple logic: each completed WOD in a category adds a point.
+            // A more complex system could factor in score, effort, etc.
+            scores[wod.category] += 1;
+        }
+    });
+
+    return SKILL_CATEGORIES.map(skill => ({
+        skill,
+        score: scores[skill],
+        fullMark: MAX_SCORE,
+    }));
+};
+
+// --- END OF FILE: utils/skillUtils.ts ---
+
+
+// --- START OF FILE: utils/validation.ts ---
+
+export interface PasswordValidationResult {
+  isValid: boolean;
+  errors: string[];
+  checks: {
+    minLength: boolean;
+    hasNumber: boolean;
+    hasSpecialChar: boolean;
+    hasUpperCase: boolean;
+    hasLowerCase: boolean;
+  };
+}
+
+export const validatePassword = (password: string): PasswordValidationResult => {
+  const errors: string[] = [];
+  const checks = {
+    minLength: password.length >= 8,
+    hasNumber: /[0-9]/.test(password),
+    hasSpecialChar: /[!@#$%^&*]/.test(password),
+    hasUpperCase: /[A-Z]/.test(password),
+    hasLowerCase: /[a-z]/.test(password),
+  };
+
+  if (!checks.minLength) {
+    errors.push('Pelo menos 8 caracteres.');
+  }
+  if (!checks.hasUpperCase) {
+    errors.push('Pelo menos uma letra maiúscula.');
+  }
+  if (!checks.hasLowerCase) {
+    errors.push('Pelo menos uma letra minúscula.');
+  }
+  if (!checks.hasNumber) {
+    errors.push('Pelo menos um número.');
+  }
+  if (!checks.hasSpecialChar) {
+    errors.push('Pelo menos um caractere especial (!@#$%^&*).');
+  }
+  
+  return {
+    isValid: errors.length === 0,
+    errors,
+    checks,
+  };
+};
+
+// --- END OF FILE: utils/validation.ts ---
